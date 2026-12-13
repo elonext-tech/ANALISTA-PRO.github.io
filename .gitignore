@@ -41,9 +41,22 @@ desktop.ini
 *.rules
 *.rules.*
 *.pass
-*.gpg
 *.key
 *.pfx
 *.bundle
 *.har
 firebase-admin*.json
+# Exportações e arquivos privados de trabalho
+*.zip
+*.sqlite*
+*.db
+*.bak
+*.log.*
+*serviceAccount*.json
+*.p8
+*.mobileprovision
+*.gpg
+/relatorios/
+/private/
+/artifacts/
+/captures/

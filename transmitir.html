@@ -47,7 +47,8 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;margin-top
     <div class="ops" role="group" aria-label="Qualidade máxima"><button type="button" data-q="2160p60" aria-pressed="false">⚡ NITRO (máximo automático)</button><button type="button" data-q="1080p60" class="on" aria-pressed="true">1080p60</button><button type="button" data-q="720p60" aria-pressed="false">720p60</button><button type="button" data-q="480p30" aria-pressed="false">480p (economia)</button></div>
     <p>⚡ NITRO tenta a maior qualidade disponível: 4K quando a captura e o upload suportam; caso contrário, reduz automaticamente para 1080p120, 1080p60 ou a melhor faixa estável. <b>120 fps</b> só ativa quando tela, captura, PC e internet suportam.</p>
     <p>Na janela do navegador, marque <b>"Compartilhar áudio"</b> para enviar o som (Chrome/Edge no Windows). Sem isso, vai só a imagem.</p>
-    <button id="bt" type="button">🔴 TRANSMITIR</button>
+    <p id="aviso-live">Quem abrir a live poderá ver sua tela e ouvir o áudio compartilhado. A conexão direta pode revelar seu IP. Oculte notificações e dados pessoais.</p>
+    <button aria-describedby="aviso-live" id="bt" type="button">🔴 TRANSMITIR</button>
     <div class="num"><div><b id="nEsp">0</b><span>espectadores<br>(máx. <span id="nMax">—</span>)</span></div><div><b id="nUp">—</b><span>upload usado</span></div><div><b id="nTempo">00:00:00</b><span>no ar</span></div></div>
     <div class="num" style="grid-template-columns:1fr 2fr"><div><b id="nQ">—</b><span>qualidade agora</span></div><div><b id="n120" style="font-size:14px">—</b><span>120 fps</span></div></div>
     <video id="prev" muted playsinline autoplay aria-label="Prévia do que está sendo transmitido"></video>

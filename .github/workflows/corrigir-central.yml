@@ -23,7 +23,7 @@ jobs:
       - name: Testar integração e sincronização sem credenciais
         run: |
           node --test tests/central.test.cjs
-          node --test tests/live-admin.test.mjs tests/owner.test.cjs tests/public-links.cjs
+          node --test tests/live-admin.test.mjs tests/owner.test.cjs tests/privacy.test.cjs tests/public-links.cjs
           node tests/ranking.cjs
           node tests/live.cjs
           git diff --exit-code HEAD -- index.html

@@ -345,7 +345,25 @@ setInterval(()=>checkForAppUpdate(false),5*60*1000);
 function canManage(){if(!firebase.auth().currentUser || !current || firebase.auth().currentUser.uid!==current.uid)return false;if(isAdmin)return true;let s=state();let c=s.championships.find(x=>x.id===s.activeChampionship);return !!(current&&c&&c.ownerUid===current.uid);}const $=id=>document.getElementById(id);const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 const defaultState={config:{name:'ANALISTA FF',maxTeams:24,numRounds:8,rushMode:false,rushTarget:80,lockResults:false,killPoint:1,booyahBonus:0,placement:[12,9,8,7,6,5,4,3,2,1,0,0]},teams:[],results:[],users:[],markers:[],championships:[],activeChampionship:null,totalVisits:0};
 function champConfig(c){return {...defaultState.config,...(c&&c.config||{}),placement:Array.isArray(c&&c.config&&c.config.placement)?c.config.placement.slice():defaultState.config.placement.slice()}}
-function state(){try{let s=JSON.parse(localStorage.getItem(KEY)||'null')||{};return {config:{...defaultState.config,...(s.config||{}),placement:Array.isArray(s.config&&s.config.placement)?s.config.placement:defaultState.config.placement},teams:Array.isArray(s.teams)?s.teams:[],results:Array.isArray(s.results)?s.results:[],users:Array.isArray(s.users)?s.users:[],markers:Array.isArray(s.markers)?s.markers:[],championships:Array.isArray(s.championships)?s.championships:[],activeChampionship:s.activeChampionship||null,totalVisits:Number(s.totalVisits)||0}}catch{return structuredClone(defaultState)}}
+function apOwner(){
+ try{const id=firebase.auth().currentUser?.uid;return id&&id===current?.uid?id:null}catch{return null}
+}
+function apAccountKey(base){
+ const uid=apOwner();if(!uid)throw Error('Entre na conta para acessar seus dados.');
+ return base+'__user__'+uid
+}
+function apPrivateCopy(data){
+ const copy=JSON.parse(JSON.stringify(data));
+ if(copy && typeof copy==='object'){delete copy.users;delete copy.totalVisits}
+ return copy
+}
+let apRoster=[],apRosterUid=null;
+function apStore(s){
+ const key=apAccountKey(KEY);
+ apRosterUid=apOwner();apRoster=Array.isArray(s.users)?s.users:[];
+ localStorage.setItem(key,JSON.stringify(apPrivateCopy(s)))
+}
+function state(){try{let s=apOwner()?JSON.parse(localStorage.getItem(apAccountKey(KEY))||'null')||{}:{};return {config:{...defaultState.config,...(s.config||{}),placement:Array.isArray(s.config&&s.config.placement)?s.config.placement:defaultState.config.placement},teams:Array.isArray(s.teams)?s.teams:[],results:Array.isArray(s.results)?s.results:[],users:apOwner()&&apOwner()===apRosterUid?apRoster:[],markers:Array.isArray(s.markers)?s.markers:[],championships:Array.isArray(s.championships)?s.championships:[],activeChampionship:s.activeChampionship||null,totalVisits:Number(s.totalVisits)||0}}catch{return structuredClone(defaultState)}}
 function save(s){
 if(!Array.isArray(s.championships))s.championships=[];
 if(s.activeChampionship){
@@ -357,7 +375,7 @@ c.results=Array.isArray(s.results)?s.results.map(x=>({...x})):[];
 c.markers=Array.isArray(s.markers)?s.markers.map(x=>({...x})):[];
 }
 }
-localStorage.setItem(KEY,JSON.stringify(s));
+apStore(s);
 }function toast(t){if(window.APUI&&APUI.toast){const x=String(t==null?'':t),k=/❌|\berro|falh|não foi possível/i.test(x)?'erro':/✅|sucesso|\bsalv[oa]s?\b/i.test(x)?'sucesso':/⚠️|atenção/i.test(x)?'aviso':'info';APUI.toast(x,{tipo:k});return}$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200)}function esc(s){return String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[c]))}
 function hash(s){let h=2166136261;for(let c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0).toString(16)+'-'+s.length}function email(s){return s.trim().toLowerCase()}
 function recoverAccount(){const e=email($('email').value);if(!e)return authMsg('Informe seu e-mail.');firebase.auth().sendPasswordResetEmail(e).then(()=>authMsg('Enviamos um link de recuperação ao e-mail.')).catch(err=>authMsg(err.message));}
@@ -368,7 +386,7 @@ async function resendAccountVerification(){try{const u=firebase.auth().currentUs
 document.getElementById('resendVerificationBtn')?.addEventListener('click',resendAccountVerification);
 function authMsg(t){$('authMsg').textContent=t;$('authMsg').classList.remove('hidden')}
 $('logout').onclick=()=>firebase.auth().signOut();
-function boot(){let s=state();if(!current){$('auth').classList.remove('hidden');$('app').classList.add('hidden');return;}s.users=s.users.filter(u=>u.uid!==current.uid);s.users.push(current);localStorage.setItem(KEY,JSON.stringify(s));$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('adminNav').classList.toggle('hidden',!isAdmin);$('adminNav').textContent='🛡️ Central ADM';document.querySelectorAll('[data-protected]').forEach(x=>x.classList.toggle('hidden',!canManage()));$('champNav').classList.remove('hidden');renderAll();go('dashboard')}
+function boot(){let s=state();if(!current){$('auth').classList.remove('hidden');$('app').classList.add('hidden');return;}s.users=s.users.filter(u=>u.uid!==current.uid);s.users.push(current);apStore(s);$('auth').classList.add('hidden');$('app').classList.remove('hidden');$('adminNav').classList.toggle('hidden',!isAdmin);$('adminNav').textContent='🛡️ Central ADM';document.querySelectorAll('[data-protected]').forEach(x=>x.classList.toggle('hidden',!canManage()));$('champNav').classList.remove('hidden');renderAll();go('dashboard')}
 function go(id){if(!firebase.auth().currentUser || !current || firebase.auth().currentUser.uid!==current.uid){boot();return;}if(['config','lancamento','equipes'].includes(id)&&!canManage()){toast('Crie um campeonato e gerencie somente os seus campeonatos.');return;}if(id==='admin'&&!isAdmin){toast('Acesso restrito ao ADM.');return;}document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.nav button[data-page]').forEach(x=>x.classList.toggle('active',x.dataset.page===id));renderAll()}
 document.querySelectorAll('.nav button[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));
 function placement(pos){return Number(state().config.placement[pos-1]??0)}function teamStats(tid){let r=state().results.filter(x=>x.teamId===tid);return {pts:r.reduce((a,x)=>a+x.total,0),kills:r.reduce((a,x)=>a+x.kills,0),booyah:r.filter(x=>x.place===1).length,rounds:r.length,placePts:r.reduce((a,x)=>a+x.placePts,0)}}function ranking(){let s=state();return s.teams.map(t=>({t,...teamStats(t.id)})).sort((a,b)=>b.pts-a.pts||b.booyah-a.booyah||b.kills-a.kills||b.placePts-a.placePts||a.t.name.localeCompare(b.t.name))}
@@ -537,7 +555,7 @@ function saveAdminAppearance(){if(!isAdmin)return;let s=state();s.config.appName
 function resetAdminAppearance(){if(!isAdmin)return;let s=state();s.config.appName='ANALISTA PRO';s.config.brandText='ANALISTA PRO';s.config.accent='#ff9d1a';s.config.theme='dark';save(s);renderAll();toast('Aparência restaurada.')}
 function applyAdminAppearance(){let s=state(),c=s.config||{};document.title=(c.appName&&!/^ANALISTA FF$/i.test(c.appName)?c.appName:'ANALISTA PRO');document.querySelectorAll('.brand').forEach(x=>x.textContent=(c.brandText&&!/^ANALISTA FF$/i.test(c.brandText))?c.brandText:(c.appName&&!/^ANALISTA FF$/i.test(c.appName))?c.appName:'ANALISTA PRO');document.documentElement.style.setProperty('--gold',c.accent||'#ff9d1a');if(c.theme==='light'){document.documentElement.style.setProperty('--bg','#eef2f6');document.documentElement.style.setProperty('--panel','#ffffff');document.documentElement.style.setProperty('--panel2','#f7f9fb');document.documentElement.style.setProperty('--line','#d7dee7');document.documentElement.style.setProperty('--text','#111827');document.body.style.background='linear-gradient(180deg,#eef2f6,#ffffff)'}else{document.documentElement.style.setProperty('--bg','#07090d');document.documentElement.style.setProperty('--panel','#10141b');document.documentElement.style.setProperty('--panel2','#151b24');document.documentElement.style.setProperty('--line','#27303d');document.documentElement.style.setProperty('--text','#f5f7fa');document.body.style.background='radial-gradient(circle at 20% -10%,#26200f 0,#07090d 36%)'}}
 function adminNewId(){if(!isAdmin)return;toast('O identificador do dispositivo é gerado automaticamente; faça um backup antes de qualquer limpeza.')}
-async function factoryReset(){if(!isAdmin)return;if(!await (window.APUI?APUI.confirmarPerigo:confirm)('ATENÇÃO: apagar TODOS os dados locais, incluindo usuários, campeonatos, equipes, resultados e configurações?'))return;localStorage.removeItem(KEY);sessionStorage.removeItem(SESSION);location.reload()}
+async function factoryReset(){if(!isAdmin)return;if(!await (window.APUI?APUI.confirmarPerigo:confirm)('ATENÇÃO: apagar TODOS os dados locais, incluindo usuários, campeonatos, equipes, resultados e configurações?'))return;localStorage.removeItem(apAccountKey(KEY));sessionStorage.removeItem(SESSION);location.reload()}
 async function resetTournament(){if(!isAdmin)return;if(await (window.APUI?APUI.confirmarPerigo:confirm)('Apagar equipes, resultados e marcadores? Usuários serão mantidos.')){let s=state();s.teams=[];s.results=[];s.markers=[];save(s);renderAll();toast('Campeonato zerado.')}}
 function openCreateChamp(){
 if(!apHasAccess(state().users.find(x=>x.uid===current?.uid)))return toast('Não foi possível abrir a criação de campeonato.');
@@ -599,13 +617,13 @@ clearTimeout(timer);
 timer=setTimeout(async()=>{
 if(!auth.currentUser || auth.currentUser.uid!==activeUid)return;
 try{
-const copy=JSON.parse(localStorage.getItem(KEY)||'{}');delete copy.users;
+const copy=JSON.parse(localStorage.getItem(apAccountKey(KEY))||'{}');delete copy.users;
 await db.collection('appStates').doc(activeUid).set({data:JSON.stringify(copy),updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
 }catch(e){console.error('Falha na sincronização:',e);toast('Falha ao sincronizar: '+e.code)}
 },900);
 };
 function lockApp(){
-clearTimeout(timer);activeUid=null;current=null;isAdmin=false;window.__apAdmUid=null;try{document.dispatchEvent(new Event('ap-adm'))}catch(e){}
+clearTimeout(timer);apRoster=[];apRosterUid=null;activeUid=null;current=null;isAdmin=false;window.__apAdmUid=null;try{document.dispatchEvent(new Event('ap-adm'))}catch(e){}
 if(!$('app'))return;
 $('app').classList.add('hidden');$('auth').classList.remove('hidden');
 $('adminNav').classList.add('hidden');
@@ -647,7 +665,7 @@ const saved=await db.collection('appStates').doc(user.uid).get();
 if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid)return;
 if(saved.exists){
 const data=JSON.parse(saved.data().data||'{}');data.users=[];
-remote=true;localStorage.setItem(KEY,JSON.stringify(data));remote=false;
+remote=true;apStore(data);remote=false;
 }
 }catch(e){remote=false;console.warn('Estado remoto indisponível:',e.code||e.message)}
 if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid)return;
@@ -658,7 +676,7 @@ try{
 const snap=await db.collection('users').get();
 if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid)return;
 const s=state();s.users=snap.docs.map(d=>({uid:d.id,email:d.data().email||'',role:d.id===user.uid?'admin':'user',lastLogin:d.data().lastLoginAt?.toMillis?.()||0,createdAt:d.data().createdAt?.toMillis?.()||0,loginCount:0}));
-s.totalVisits=s.users.length;localStorage.setItem(KEY,JSON.stringify(s));renderAll();
+s.totalVisits=s.users.length;apStore(s);renderAll();
 }catch(e){console.warn('Lista de usuários indisponível:',e.code||e.message);toast('ADM ativo; lista de usuários sem permissão.');}
 }
 }catch(e){
@@ -700,7 +718,7 @@ return s.activeChampionship || 'sem-campeonato';
 }
 function paAll(){
 try{
-const x=JSON.parse(localStorage.getItem(PA_KEY)||'{}');
+const x=JSON.parse(localStorage.getItem(apAccountKey(PA_KEY))||'{}');
 return x && typeof x==='object' ? x : {};
 }catch(e){ return {}; }
 }
@@ -712,7 +730,7 @@ return {players:Array.isArray(d.players)?d.players:[],stats:Array.isArray(d.stat
 function paSave(d){
 const all=paAll();
 all[paChampKey()]={players:d.players||[],stats:d.stats||[]};
-localStorage.setItem(PA_KEY,JSON.stringify(all));
+localStorage.setItem(apAccountKey(PA_KEY),JSON.stringify(all));
 }
 function paCanManage(){
 return !!current;
@@ -1114,7 +1132,7 @@ renderAll=function(){
 __paOriginalRenderAll();
 if($('analise'))paRenderAll();
 };
-window.addEventListener('storage',e=>{ if(e.key===PA_KEY) paRenderAll(); });
+window.addEventListener('storage',e=>{ if(apOwner()&&e.key===apAccountKey(PA_KEY)) paRenderAll(); });
 document.addEventListener('change',e=>{
 if(e.target && e.target.id==='paViewPlayer')paRenderPlayerPanel();
 });
@@ -1192,13 +1210,7 @@ function abrirCadastroPorConvite(){signup=true;$('authTitle').textContent='Criar
 async function compartilharLinkApp(){const url=gerarLinkConvite(),title='Analista FF — Convite',text='Abra este link para criar sua conta no Analista FF:';try{if(navigator.share){await navigator.share({title,text,url});toast('Convite compartilhado.');return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);toast('Link de convite copiado.');}catch(e){prompt('Copie o link de convite:',url)}}
 function prepararConvite(){try{const q=new URLSearchParams(location.search);if(q.get('cadastro')==='1')setTimeout(abrirCadastroPorConvite,0)}catch(e){}}</script>
 <div id="apInviteLinkArea" style="display:flex;justify-content:flex-end;margin:16px 20px"><button class="ghost" onclick="compartilharLinkApp()">🔗 Convidar novo usuário</button></div><script>prepararConvite();</script>
-<div id="ffChatNameModal"><div id="ffChatNameCard"><h3>Nome no chat</h3><p>Escolha o nome que aparecerá no chat geral. Seu e-mail não será mostrado.</p><input id="ffChatNameInput" maxlength="30" placeholder="Digite seu nome"/><button id="ffChatNameSave">Salvar</button></div></div><script id="ff-chat-name-script">(function(){const K='ff_chat_display_name';function n(){return(localStorage.getItem(K)||'').trim()}function ask(){if(!n()){const m=document.getElementById('ffChatNameModal');if(m)m.style.display='flex'}}const b=document.getElementById('ffChatNameSave');if(b)b.onclick=function(){const i=document.getElementById('ffChatNameInput'),v=(i.value||'').trim();if(!v){(window.APUI?APUI.avisar:alert)('Digite seu nome.');return}localStorage.setItem(K,v.slice(0,30));document.getElementById('ffChatNameModal').style.display='none'};window.FFChatPublicName=()=>n()||'Usuário';window.FFChatSanitize=m=>{const x=Object.assign({},m||{});delete x.email;delete x.userEmail;delete x.accountEmail;x.displayName=FFChatPublicName();return x};window.addEventListener('load',()=>{const ok=['currentUser','loggedUser','ff_current_user','analista_ff_current_user'].some(k=>localStorage.getItem(k)||sessionStorage.getItem(k));if(ok)ask()})})()</script><script id="ff-general-chat-fix-script">(function(){const K='ff_chat_general_messages',N='ff_chat_display_name',list=document.getElementById('ffGeneralMessages'),form=document.getElementById('ffGeneralForm'),input=document.getElementById('ffGeneralInput');if(!list||!form||!input)return;function name(){return(localStorage.getItem(N)||'').trim()||'Usuário'}function load(){let a=[];try{a=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}list.innerHTML='';a.slice(-100).forEach(m=>{const d=document.createElement('div');d.className='ffg-msg';const n=document.createElement('span');n.className='ffg-name';n.textContent=(m.name||'Usuário')+':';const t=document.createElement('span');t.textContent=' '+(m.text||'');d.append(n,t);list.appendChild(d)});list.scrollTop=list.scrollHeight}form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;let a=[];try{a=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}a.push({name:name(),text:text,at:Date.now()});localStorage.setItem(K,JSON.stringify(a.slice(-100)));input.value='';load()});load()})();</script><script id="analistas-pro-user-isolation">(function(){
-const BASEKEY='analistaFF_pro_v1';
-function userKey(){try{const id=firebase.auth().currentUser?.uid;return id?BASEKEY+'__user__'+id:BASEKEY}catch(e){return BASEKEY}}
-const _state=window.state,_save=window.save;
-window.state=function(){try{const k=userKey();let raw=localStorage.getItem(k);if(!raw)return _state();let s=JSON.parse(raw);return s&&typeof s==='object'?s:_state()}catch(e){return _state()}};
-window.save=function(s){try{const k=userKey();localStorage.setItem(k,JSON.stringify(s));}catch(e){} try{_save(s)}catch(e){}};
-})();</script>
+<div id="ffChatNameModal"><div id="ffChatNameCard"><h3>Nome no chat</h3><p>Escolha o nome que aparecerá no chat geral. Seu e-mail não será mostrado.</p><input id="ffChatNameInput" maxlength="30" placeholder="Digite seu nome"/><button id="ffChatNameSave">Salvar</button></div></div><script id="ff-chat-name-script">(function(){const K='ff_chat_display_name';function n(){return(localStorage.getItem(K)||'').trim()}function ask(){if(!n()){const m=document.getElementById('ffChatNameModal');if(m)m.style.display='flex'}}const b=document.getElementById('ffChatNameSave');if(b)b.onclick=function(){const i=document.getElementById('ffChatNameInput'),v=(i.value||'').trim();if(!v){(window.APUI?APUI.avisar:alert)('Digite seu nome.');return}localStorage.setItem(K,v.slice(0,30));document.getElementById('ffChatNameModal').style.display='none'};window.FFChatPublicName=()=>n()||'Usuário';window.FFChatSanitize=m=>{const x=Object.assign({},m||{});delete x.email;delete x.userEmail;delete x.accountEmail;x.displayName=FFChatPublicName();return x};window.addEventListener('load',()=>{const ok=['currentUser','loggedUser','ff_current_user','analista_ff_current_user'].some(k=>localStorage.getItem(k)||sessionStorage.getItem(k));if(ok)ask()})})()</script><script id="ff-general-chat-fix-script">(function(){const K='ff_chat_general_messages',N='ff_chat_display_name',list=document.getElementById('ffGeneralMessages'),form=document.getElementById('ffGeneralForm'),input=document.getElementById('ffGeneralInput');if(!list||!form||!input)return;function name(){return(localStorage.getItem(N)||'').trim()||'Usuário'}function load(){let a=[];try{a=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}list.innerHTML='';a.slice(-100).forEach(m=>{const d=document.createElement('div');d.className='ffg-msg';const n=document.createElement('span');n.className='ffg-name';n.textContent=(m.name||'Usuário')+':';const t=document.createElement('span');t.textContent=' '+(m.text||'');d.append(n,t);list.appendChild(d)});list.scrollTop=list.scrollHeight}form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;let a=[];try{a=JSON.parse(localStorage.getItem(K)||'[]')}catch(e){}a.push({name:name(),text:text,at:Date.now()});localStorage.setItem(K,JSON.stringify(a.slice(-100)));input.value='';load()});load()})();</script>
 
 <script id="analistas-pro-app-customizer">(function(){
 const KEY='analistas_pro_visual_custom_v1';
@@ -2066,7 +2078,7 @@ const style=document.createElement('style');style.textContent=`
 let tab='painel';let root;
 function show(){apPcSwitchAccount();if(!uid()){(window.APUI?APUI.avisar:alert)('Entre na sua conta para acessar o Ponto Corrido.');return}if(!root){root=document.createElement('div');root.id='apPcRoot'}if(!root.isConnected)document.body.append(root);root.hidden=false;render();loadCloud()}
 window.AP_openPontoCorrido=async function(){apPcSwitchAccount();const u=uid();if(!u)return (window.APUI?APUI.avisar:alert)('Entre na sua conta.');tab='painel';show()};
-window.__apPcApi={state:()=>state,persist:t=>persist(t),render:()=>render(),notice:t=>notice(t),snapshot:()=>clone(pcSnapshot()),renderPublic:d=>renderPublicPremium(d)};
+window.__apPcApi={account:()=>apPcAccountUid,state:()=>state,persist:t=>persist(t),render:()=>render(),notice:t=>notice(t),snapshot:()=>clone(pcSnapshot()),renderPublic:d=>renderPublicPremium(d)};
 function close(){if(root)root.hidden=true}
 function shell(inner){pcModesInit();const modeButtons=[{id:'normal',name:'📅 Dia + Temporada'},...state.customModes.map(m=>({id:m.id,name:m.name}))].map(m=>`<button type="button" data-mode="${esc(m.id)}" class="${state.activeMode===m.id?'active':'secondary'}">${esc(m.name)}</button>`).join('');const tabs=[['painel','🏠 Início'],['inicio','⚙️ Configuração'],['times','🛡️ Equipes / Banners'],['dias','📅 Tabela do dia'],['temporadas','🏆 Temporadas'],['direto','⚡ Pontuação direta'],['ranking','📊 Ranking'],['jogadores','🎯 Top Kill'],['mvp','👑 MVP'],['regras','📐 Regras']];root.innerHTML=`<div class="apPcWrap"><div class="apPcHeader"><b>🏆 ANALISTA PRO · PONTO CORRIDO</b><button data-act="close" class="secondary">✕ Fechar</button></div><div class="apPcModeBar"><strong>ESCOLHA SUA MODALIDADE</strong><div class="apPcModeChoices">${modeButtons}</div><div class="apPcModeAdd"><input id="apPcNewModeName" maxlength="36" placeholder="Nome da modalidade personalizada"><button type="button" data-act="addmode">＋ Adicionar modo</button></div><small>Dia + Temporada compartilham os resultados do X-Treino normal. Intensivo, Liga e modos personalizados possuem times, banners e tabelas próprios.</small></div><div class="apPcTabs">${tabs.filter(([k])=>k!=='temporadas'||state.activeMode==='normal').map(([k,v])=>`<button class="${tab===k?'active':'secondary'}" data-tab="${k}">${v}</button>`).join('')}</div><div id="apPcStatus"></div>${inner}</div>`}
 function pcSeasons(){return Array.isArray(state.seasons)?state.seasons:[]}
@@ -3906,8 +3918,17 @@ function hoje(){var n=new Date();return n.getFullYear()+'-'+pad(n.getMonth()+1)+
 function quando(iso){try{return new Date(iso).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return iso}}
 function parse(s){try{var o=JSON.parse(s);return o&&typeof o==='object'?o:null}catch(e){return null}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function coletar(){var st=S(),d={};if(!st)return d;for(var i=0;i<st.length;i++){var k=st.key(i);if(k&&INC.test(k)&&!EXC.test(k))d[k]=st.getItem(k)}return d}
-function montar(tipo){return{app:'ANALISTA PRO',formato:1,versao:(typeof APP_VERSION!=='undefined'?APP_VERSION:''),tipo:tipo||'manual',criadoEm:new Date().toISOString(),dados:coletar()}}
+function coletar(){
+ const uid=apOwner(),d={};if(!uid)return d;
+ for(const key of [MAIN,PA,'ap_pontos_corridos_v2_'+uid]){
+   const raw=get(key===MAIN||key===PA?apAccountKey(key):key);
+   const data=parse(raw);if(!data)continue;
+   if(key===MAIN)d[key]=JSON.stringify(apPrivateCopy(data));
+   else if(key===PA||!data.ownerUid||data.ownerUid===uid)d[key]=raw;
+ }
+ return d
+}
+function montar(tipo){return{conta:apOwner(),app:'ANALISTA PRO',formato:1,versao:(typeof APP_VERSION!=='undefined'?APP_VERSION:''),tipo:tipo||'manual',criadoEm:new Date().toISOString(),dados:coletar()}}
 function resumo(d){
 var r={chaves:Object.keys(d||{}).length,equipes:0,quedas:0,campeonatos:0,jogadores:0,estatisticas:0,pontoCorrido:0,sensi:0};
 var s=parse(d&&d[MAIN]);if(s){r.equipes=(s.teams||[]).length;r.quedas=(s.results||[]).length;r.campeonatos=(s.championships||[]).length}
@@ -3942,14 +3963,17 @@ return L;
 function mesclar(dados){
 var cont={novos:0,atualizados:0,mantidos:0,chavesNovas:0};
 Object.keys(dados).forEach(function(k){
-if(!INC.test(k)||EXC.test(k))return;
-var bv=dados[k],lv=get(k);
-if(lv==null){if(set(k,bv))cont.chavesNovas++;return}
+if(!apOwner()||![MAIN,PA,'ap_pontos_corridos_v2_'+apOwner()].includes(k))return;
+var dest=k===MAIN||k===PA?apAccountKey(k):k;
+var bv=dados[k],lv=get(dest);
+if(k===MAIN)bv=JSON.stringify(apPrivateCopy(parse(bv)||{}));
+if(PC.test(k)&&parse(bv)?.ownerUid&&parse(bv).ownerUid!==apOwner())return;
+if(lv==null){if(set(dest,bv))cont.chavesNovas++;return}
 if(lv===bv)return;
 if(k===MAIN){var L=parse(lv),B=parse(bv);if(B){var m=mesclarPrincipal(L,B,cont);
-if(typeof window.save==='function'&&window.firebase&&firebase.auth&&firebase.auth().currentUser){try{window.save(m)}catch(e){set(k,JSON.stringify(m))}}else set(k,JSON.stringify(m))}return}
-if(k===PA){var LP=parse(lv)||{},BP=parse(bv)||{};Object.keys(BP).forEach(function(ch){var l=LP[ch]||{},b=BP[ch]||{};LP[ch]={players:porId(l.players,b.players,cont),stats:porId(l.stats,b.stats,cont)}});set(k,JSON.stringify(LP));return}
-if(PC.test(k)){var LC=parse(lv),BC=parse(bv);if(BC&&(!LC||tsOf(BC)>tsOf(LC))){set(k,bv);cont.atualizados++}else cont.mantidos++;return}
+if(typeof window.save==='function'&&window.firebase&&firebase.auth&&firebase.auth().currentUser){try{window.save(m)}catch(e){set(dest,JSON.stringify(m))}}else set(dest,JSON.stringify(m))}return}
+if(k===PA){var LP=parse(lv)||{},BP=parse(bv)||{};Object.keys(BP).forEach(function(ch){var l=LP[ch]||{},b=BP[ch]||{};LP[ch]={players:porId(l.players,b.players,cont),stats:porId(l.stats,b.stats,cont)}});set(dest,JSON.stringify(LP));return}
+if(PC.test(k)){var LC=parse(lv),BC=parse(bv);if(BC&&(!LC||tsOf(BC)>tsOf(LC))){set(dest,bv);cont.atualizados++}else cont.mantidos++;return}
 cont.mantidos++;
 });
 try{if(typeof renderAll==='function')renderAll()}catch(e){}
@@ -3973,12 +3997,13 @@ baixar(b,nomeArquivo()).then(function(ok){if(ok!==false){set(LAST_EXP,b.criadoEm
 function validar(o){return o&&o.app==='ANALISTA PRO'&&o.dados&&typeof o.dados==='object'}
 function linhaResumo(r){return r.equipes+' equipes, '+r.quedas+' quedas, '+r.campeonatos+' campeonatos, '+r.jogadores+' jogadores, '+r.estatisticas+' estatísticas, '+r.pontoCorrido+' Ponto Corrido, '+r.sensi+' calibrações de sensi'}
 function perguntarMescla(o,origem){
+var id=apOwner();if(!id||(o.conta&&o.conta!==id))return T('Selecione um backup da sua conta.','erro');
 var rb=resumo(o.dados),ra=resumo(coletar());
 var html='<p><b>'+esc(origem)+'</b> — criado em '+esc(quando(o.criadoEm))+(o.versao?' (versão '+esc(o.versao)+')':'')+'</p>'+
 '<p>No arquivo: '+esc(linhaResumo(rb))+'.</p><p>Neste aparelho agora: '+esc(linhaResumo(ra))+'.</p>'+
 '<p><small>Mesclar só ACRESCENTA o que falta. Nada é apagado; quando o mesmo item existir nos dois, fica a versão mais recente.</small></p>';
 return APUI.modal({titulo:'Importar backup?',html:html,botoes:[{texto:'Cancelar',tipo:'normal',valor:false},{texto:'Mesclar',tipo:'primario',valor:true}]}).then(function(v){
-if(v!==true)return;var c=mesclar(o.dados);
+if(v!==true||id!==apOwner())return;var c=mesclar(o.dados);
 T('✅ Mesclado: '+c.novos+' novos, '+c.atualizados+' atualizados, '+c.chavesNovas+' itens restaurados.','sucesso');render();
 });
 }
@@ -3987,13 +4012,13 @@ if(!file)return;var rd=new FileReader();
 rd.onload=function(){var o=parse(rd.result);if(!validar(o)){APUI.avisar('Este arquivo não é um backup do ANALISTA PRO.');return}perguntarMescla(o,file.name)};
 rd.onerror=function(){APUI.avisar('Não foi possível ler o arquivo.')};rd.readAsText(file);
 }
-function db(){return new Promise(function(res,rej){if(!window.indexedDB)return rej(Error('sem IndexedDB'));var r=indexedDB.open('ap-bk-db',1);r.onupgradeneeded=function(){r.result.createObjectStore('copias',{keyPath:'dia'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function db(){return new Promise(function(res,rej){if(!window.indexedDB)return rej(Error('sem IndexedDB'));var r=indexedDB.open(apAccountKey('ap-bk-db'),1);r.onupgradeneeded=function(){r.result.createObjectStore('copias',{keyPath:'dia'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
 function tx(modo,fn){return db().then(function(d){return new Promise(function(res,rej){var t=d.transaction('copias',modo),st=t.objectStore('copias'),q=fn(st);t.oncomplete=function(){res(q&&q.result)};t.onerror=function(){rej(t.error)}})})}
-function copias(){return tx('readonly',function(s){return s.getAll()}).then(function(l){return(l||[]).sort(function(a,b){return a.dia<b.dia?1:-1})})}
+function copias(){return tx('readonly',function(s){return s.getAll()}).then(function(l){return(l||[]).filter(x=>apOwner()&&x.backup?.conta===apOwner()).sort(function(a,b){return a.dia<b.dia?1:-1})})}
 function copiaAutomatica(){
 var b=montar('automatico');if(!b.dados[MAIN]&&!Object.keys(b.dados).length)return Promise.resolve();
 var d=hoje();
-return copias().then(function(l){if(l.some(function(x){return x.dia===d}))return;
+return copias().then(function(l){if(!apOwner()||apOwner()!==b.conta||l.some(function(x){return x.dia===d}))return;
 return tx('readwrite',function(s){s.put({dia:d,backup:b})}).then(function(){var velhas=l.concat([{dia:d}]).sort(function(a,b){return a.dia<b.dia?1:-1}).slice(8);
 return Promise.all(velhas.map(function(x){return tx('readwrite',function(s){s.delete(x.dia)})}))});
 }).then(render).catch(function(){});
@@ -4031,7 +4056,7 @@ var tabs=document.createElement('div');tabs.className='ap-tabs';tabs.setAttribut
 tabs.innerHTML='<button type="button" role="tab" data-aba="geral">⚙️ Geral</button><button type="button" role="tab" data-aba="bk">💾 Backup e offline</button>';
 var hero=cfg.querySelector('.hero');if(hero)hero.after(tabs);else cfg.prepend(tabs);
 var p=document.createElement('div');p.id='ap-bk-panel';
-p.innerHTML='<div class="ap-cristal-card"><h3>💾 Backup</h3><p>Guarda tudo deste aparelho num arquivo: campeonatos, quedas, análise de jogadores, Ponto Corrido, calibração da sensi e preferências.</p><dl id="ap-bk-info"></dl>'+
+p.innerHTML='<div class="ap-cristal-card"><h3>💾 Backup</h3><p>Exporta campeonatos, análises e Ponto Corrido da conta ativa. O arquivo pode conter dados pessoais. Guarde em local privado.</p><dl id="ap-bk-info"></dl>'+
 '<div class="ap-bk-acoes"><button type="button" class="success" id="ap-bk-exportar">⬇️ Exportar backup</button><button type="button" id="ap-bk-importar">⬆️ Importar backup</button><button type="button" class="ghost ap-bk-mais" id="ap-bk-mais" data-tip="Mais ações: cópias automáticas" aria-label="Mais ações"><span aria-hidden="true">⋯</span><span class="ap-bk-mais-txt"> Mais ações</span></button></div>'+
 '<input type="file" id="ap-bk-arquivo" accept="application/json,.json" hidden></div>'+
 '<div class="ap-cristal-card"><h3>📶 Offline</h3><p>Sem internet, o app continua funcionando e envia o que você salvou quando a conexão voltar.</p><dl id="ap-bk-status"></dl></div>';
@@ -4053,7 +4078,7 @@ var todos=document.querySelectorAll('.apui-modal'),mod=todos[todos.length-1];if(
 mod.addEventListener('click',function(e){var b=e.target.closest('[data-ap-bk-copia]');if(!b)return;var acao=b.getAttribute('data-ap-bk-copia');
 var fechar=function(){var x=mod.querySelector('.apui-x');if(x)x.click()};
 if(acao==='agora'){fechar();copiaAutomatica().then(function(){T('📦 Cópia de hoje guardada neste aparelho.','sucesso')});return}
-var c=l.find(function(x){return x.dia===b.getAttribute('data-dia')});if(!c)return;fechar();
+var c=l.find(function(x){return x.dia===b.getAttribute('data-dia')});if(!c||!apOwner()||c.backup.conta!==apOwner())return;fechar();
 if(acao==='baixar')baixar(c.backup,'analista-pro-copia-automatica_'+c.dia+'.json');
 if(acao==='mesclar')perguntarMescla(c.backup,'Cópia automática de '+c.dia.split('-').reverse().join('/'));
 });
@@ -5291,17 +5316,18 @@ window.APErro=amigavel;
 window.APLog=function(){try{return JSON.parse(localStorage.getItem(LK)||'[]')}catch(e){return []}};
 var POL='<div class="aps-pol"><p>Esta política explica quais dados o ANALISTA PRO usa, por que e quais são os seus direitos, conforme a Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).</p>'+
 '<h3>1. Dados que usamos</h3><ul><li><b>Conta:</b> e-mail e um ID fixo, para entrar e guardar seus dados na nuvem.</li><li><b>Campeonatos e Ponto Corrido:</b> nomes de times e jogadores, logos, banners, fotos e resultados que você cadastra.</li><li><b>Check-in e inscrição:</b> nome do capitão, WhatsApp do capitão (só números), nomes e fotos dos jogadores. O WhatsApp fica numa parte separada que só o organizador e os ajudantes veem.</li><li><b>Prints e ocorrências:</b> imagens que o capitão envia (resultado, comprovante, denúncia), com o nome do time e a data.</li><li><b>Ajudantes:</b> nome e e-mail da conta Google de quem o organizador convidou.</li><li><b>Registro de ações:</b> quem do painel confirmou, desmarcou, advertiu ou mudou algo, com data e hora (só a organização vê).</li><li><b>Segurança da conta:</b> um número de sessão (para o botão “Sair de todos os aparelhos”) e a data do último acesso.</li></ul>'+
-'<h3>2. Para que usamos</h3><p>Só para o app funcionar: montar tabelas, check-in, artes e avisos entre organizador e times. Não vendemos dados, não usamos anúncios e não usamos rastreadores de propaganda.</p>'+
-'<h3>3. Quem vê</h3><ul><li><b>Público (link de visita):</b> nomes de times, logos, banners, pontos e destaques de jogadores.</li><li><b>Só o organizador (e ajudantes dele):</b> WhatsApp do capitão, códigos, presença e advertências.</li><li><b>O WhatsApp e o link do grupo nunca aparecem no link público.</b></li></ul>'+
-'<h3>4. Onde fica guardado</h3><p>Na nuvem do Google Firebase, protegida por regras que conferem no servidor quem é dono de cada dado. No aparelho, o app guarda preferências e uma cópia para funcionar sem internet (armazenamento local). Não usamos cookies de rastreamento.</p>'+
-'<h3>5. Por quanto tempo</h3><p>Enquanto a conta ou o campeonato existirem. O organizador pode apagar times, inscrições, prints e ocorrências a qualquer momento. O app guarda no seu aparelho cópias automáticas dos últimos 7 dias, só para você recuperar algo apagado sem querer. Os códigos dos times ficam guardados em forma embaralhada (hash), não em texto. Quando você pede a exclusão da conta, o ADM apaga tudo em até 15 dias.</p>'+
-'<h3>6. Seus direitos</h3><p>Você pode ver, baixar, corrigir ou apagar seus dados. Em <b>Configurações › Privacidade e dados</b> tem os botões <b>Baixar meus dados</b> e <b>Excluir minha conta</b>. O pedido de exclusão vai para o ADM e é atendido em até 15 dias. Time inscrito em check-in pode pedir a exclusão ao organizador.</p>'+
+'<h3>2. Finalidades</h3><p>Usamos dados para autenticar contas, organizar eventos, responder solicitações e registrar acessos e visitas às tabelas. O login pode registrar e-mail, identificador e horário. O Firebase e o App Check auxiliam na segurança.</p>'+
+'<h3>3. Visibilidade</h3><p>Quem recebe um link pode repassá-lo. Tabelas e perfis publicados podem mostrar apelidos, imagens, resultados, presença de equipes e contatos divulgados pelo organizador. Trate links de inscrição e convites como privados. O organizador e ajudantes autorizados podem acessar dados de inscrição e contato.</p>'+
+'<p>Nas lives, imagem e áudio podem chegar a outras pessoas. Conexões diretas WebRTC podem revelar o endereço IP entre participantes. Feche mensagens e notificações privadas antes de compartilhar. Evite expor crianças e adolescentes e respeite o melhor interesse deles.</p>'+
+'<h3>4. Armazenamento</h3><p>O site é servido pelo GitHub Pages. Usamos Google Firebase, armazenamento do navegador e cópias locais. Esses fornecedores podem processar dados fora do Brasil. Ao abrir serviços externos, como WhatsApp, consulte também as políticas deles.</p>'+
+'<h3>5. Conservação</h3><p>O histórico e os cadastros podem permanecer na nuvem após sair da conta. Cópias locais e arquivos exportados podem continuar disponíveis no aparelho. Em dispositivos compartilhados, saia da conta e remova arquivos baixados. Antes de limpar o navegador, sincronize o que precisa guardar.</p>'+
+'<h3>6. Seus direitos</h3><p>Peça acesso, correção, informações sobre compartilhamento, revogação de consentimento ou exclusão em Mais › Falar com ADM. Sem conta, fale com o organizador que enviou o link. Em Configurações › Privacidade e dados, você pode baixar uma cópia parcial ou solicitar exclusão. O pedido passa por análise e pode haver obrigação legal de conservar registros.</p>'+
 '<h3>7. Leitura automática de tabela</h3><p>O <b>Ler tabela</b> usa leitura automática de imagem (OCR), feita no seu próprio aparelho. Ela pode errar, por isso o app sempre mostra o resultado para você conferir antes de salvar.</p>'+
 '<h3>8. Patrocínio</h3><p>Banners de patrocinadores aparecem com o selo <b>Patrocinado</b>. O app não vende seus dados nem usa anúncios que rastreiam você.</p>'+
-'<h3>9. Segurança</h3><p>Login pelo Google Firebase (a senha nunca fica guardada no app), conexão sempre criptografada (HTTPS) e regras no servidor que impedem uma conta de ver ou mexer na conta de outra pessoa. Ações sensíveis (excluir conta, remover ajudante, tirar check-in da lista) pedem para você confirmar que é você. Em Configurações › Privacidade e dados tem o botão <b>Sair de todos os aparelhos</b>. Envios repetidos em menos de 3 segundos são bloqueados (anti-spam). Se acontecer algum incidente de segurança que afete seus dados, avisamos pelo app.</p>'+
+'<h3>9. Segurança</h3><p>Não envie senhas, códigos de acesso ou documentos pelo suporte. Use apelidos nas áreas públicas e compartilhe somente dados que você pode divulgar.</p>'+
 '<h3>10. Responsável e contato</h3><p>ANALISTA PRO. Para qualquer assunto de privacidade, use <b>Mais › Falar com ADM</b>.</p>'+
 '<h3>11. Marca</h3><p>Free Fire é marca registrada da Garena. O ANALISTA PRO é um app independente, sem vínculo com a Garena.</p>'+
-'<p><small>Atualizado em 02/12/2026.</small></p></div>';
+'<p><small>Atualizado em 13/12/2026.</small></p></div>';
 function politica(){if(window.APUI)APUI.modal({titulo:'🔒 Política de Privacidade',html:POL,botoes:[{texto:'Entendi',tipo:'primario'}]})}
 window.APPrivacidade=politica;
 function aceite(form){if(!form||form.querySelector('.aps-lgpd'))return;var btn=form.querySelector('[type=submit]');if(!btn)return;
@@ -5310,7 +5336,7 @@ btn.parentNode.insertBefore(l,btn);l.querySelector('[data-pol]').onclick=functio
 form.addEventListener('submit',function(ev){var c=form.querySelector('[data-lgpd]');if(c&&!c.checked){ev.preventDefault();ev.stopImmediatePropagation();var er=form.querySelector('.apx-erro');if(er)er.textContent='Marque que concorda com a Política de Privacidade.';c.focus()}},true)}
 function avisoArmazenamento(){try{if(localStorage.getItem('aps_aviso_ok'))return}catch(e){return}if(document.querySelector('.aps-aviso'))return;
 var d=document.createElement('div');d.className='aps-aviso';d.setAttribute('role','region');d.setAttribute('aria-label','Aviso de privacidade');
-d.innerHTML='<p>🔒 Usamos só o armazenamento do aparelho para o app funcionar. Sem anúncios e sem rastreamento. <button type="button" class="aps-link" data-pol>Privacidade</button></p><button type="button" data-ok>Ok</button>';
+d.innerHTML='<p>🔒 Usamos armazenamento local e Firebase para contas, campeonatos e registros de acesso. Há conteúdo patrocinado. <button type="button" class="aps-link" data-pol>Privacidade</button></p><button type="button" data-ok>Ok</button>';
 d.querySelector('[data-pol]').onclick=politica;d.querySelector('[data-ok]').onclick=function(){try{localStorage.setItem('aps_aviso_ok','1')}catch(e){}d.remove()};var alvo=document.documentElement.classList.contains('apx-pubmode')&&document.getElementById('apx-pubroot')||document.body;alvo.appendChild(d)}
 function rodapes(){var f=document.querySelector('footer.ap-footer');if(f&&!f.querySelector('.aps-pl')){var b=document.createElement('button');b.type='button';b.className='aps-link aps-pl';b.textContent='🔒 Privacidade';b.style.marginLeft='10px';b.onclick=politica;f.appendChild(b);var s=document.createElement('small');s.className='aps-rodape';s.textContent='Free Fire é marca registrada da Garena. O ANALISTA PRO não tem vínculo com a Garena.';f.appendChild(s)}
 var pub=document.getElementById('apx-pubroot');if(pub&&pub.offsetParent!==null&&pub.children.length&&!pub.querySelector('.aps-rodape')){var r=document.createElement('p');r.className='aps-rodape';r.innerHTML='<button type="button" class="aps-link">🔒 Privacidade</button> · Free Fire é marca da Garena; o ANALISTA PRO é independente.';r.querySelector('button').onclick=politica;pub.appendChild(r)}
@@ -6309,24 +6335,24 @@ function lazy(){var im=document.querySelectorAll('img:not([loading])');for(var i
 setInterval(function(){if(!document.hidden)lazy()},2500);
 if(PUB){lazy();return}
 var DBN='ap_copias',ST='dias';
-function db(){return new Promise(function(ok,no){if(!window.indexedDB)return no();var r=indexedDB.open(DBN,1);r.onupgradeneeded=function(){r.result.createObjectStore(ST,{keyPath:'dia'})};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}})}
-function pega(){var o={app:'ANALISTA PRO',versao:window.APP_VERSION||'',em:new Date().toISOString(),estado:null,pontoCorrido:null};try{o.estado=window.state?state():null}catch(e){}try{o.pontoCorrido=window.__apPcApi&&__apPcApi.state?__apPcApi.state():null}catch(e){}return o}
+function db(){return new Promise(function(ok,no){if(!window.indexedDB)return no();var r=indexedDB.open(apAccountKey(DBN),1);r.onupgradeneeded=function(){r.result.createObjectStore(ST,{keyPath:'dia'})};r.onsuccess=function(){ok(r.result)};r.onerror=function(){no(r.error)}})}
+function pega(){if(!apOwner())return {};var o={app:'ANALISTA PRO',versao:window.APP_VERSION||'',em:new Date().toISOString(),estado:null,pontoCorrido:null};try{o.estado=window.state?apPrivateCopy(state()):null}catch(e){}try{o.pontoCorrido=window.__apPcApi?.account?.()===apOwner()?__apPcApi.state():null}catch(e){}return o}
 function copiaDoDia(){var u=user();if(!u||u.isAnonymous)return;var k='ap_copia_'+u.uid,d=hoje();try{if(localStorage.getItem(k)===d)return}catch(e){}
-db().then(function(b){var o=pega();if(!o.estado&&!o.pontoCorrido)return;var tx=b.transaction(ST,'readwrite'),s=tx.objectStore(ST);s.put({dia:d,uid:u.uid,dados:o});
+db().then(function(b){if(u.uid!==apOwner())return;var o=pega();if(!o.estado&&!o.pontoCorrido)return;var tx=b.transaction(ST,'readwrite'),s=tx.objectStore(ST);s.put({dia:d,uid:u.uid,dados:o});
 var r=s.getAllKeys();r.onsuccess=function(){var ks=r.result.sort();while(ks.length>7)s.delete(ks.shift())};tx.oncomplete=function(){try{localStorage.setItem(k,d)}catch(e){}}}).catch(function(){})}
-function listaCopias(){return db().then(function(b){return new Promise(function(ok){var u=user(),r=b.transaction(ST).objectStore(ST).getAll();r.onsuccess=function(){ok((r.result||[]).filter(function(x){return !u||x.uid===u.uid}).sort(function(a,c){return a.dia<c.dia?1:-1}))};r.onerror=function(){ok([])}})}).catch(function(){return []})}
+function listaCopias(){return db().then(function(b){return new Promise(function(ok){var u=user(),r=b.transaction(ST).objectStore(ST).getAll();r.onsuccess=function(){ok((r.result||[]).filter(function(x){return !!u&&x.uid===u.uid&&x.uid===apOwner()}).sort(function(a,c){return a.dia<c.dia?1:-1}))};r.onerror=function(){ok([])}})}).catch(function(){return []})}
 setTimeout(copiaDoDia,8000);setInterval(function(){if(!document.hidden)copiaDoDia()},10*60*1000);
-function meusDados(){var u=user(),o=pega();o.conta={uid:u&&u.uid,email:u&&u.email,nome:u&&u.displayName};baixa(o,'meus-dados-analista-pro-'+hoje()+'.json');T('Seus dados foram baixados.','sucesso')}
+function meusDados(){if(!apOwner())return;var u=user(),o=pega();o.conta={uid:u&&u.uid,email:u&&u.email,nome:u&&u.displayName};baixa(o,'meus-dados-analista-pro-'+hoje()+'.json');T('Seus dados foram baixados.','sucesso')}
 function copias(){listaCopias().then(function(l){if(!window.APUI)return;var h=l.length?'<p>O app guarda no aparelho uma cópia por dia, dos últimos 7 dias. Toque para baixar. Para voltar uma cópia, use a importação de backup que o app já tem.</p><div class="ap-priv-lst">'+l.map(function(x,i){var p=x.dia.split('-');return '<button type="button" class="secondary" data-i="'+i+'">💾 '+p[2]+'/'+p[1]+'/'+p[0]+'</button>'}).join('')+'</div>':'<p>Ainda não tem cópia. A primeira é feita sozinha alguns segundos depois de você abrir o app com a conta conectada.</p>';
-APUI.modal({titulo:'🗂️ Cópias automáticas',html:h,botoes:[{texto:'Fechar',tipo:'normal'}]});setTimeout(function(){document.querySelectorAll('.apui-modal [data-i]').forEach(function(b){b.onclick=function(){var x=l[+b.dataset.i];baixa(x.dados,'copia-analista-pro-'+x.dia+'.json')}})},60)})}
+APUI.modal({titulo:'🗂️ Cópias automáticas',html:h,botoes:[{texto:'Fechar',tipo:'normal'}]});setTimeout(function(){document.querySelectorAll('.apui-modal [data-i]').forEach(function(b){b.onclick=function(){var x=l[+b.dataset.i];if(!x||x.uid!==apOwner())return;baixa(x.dados,'copia-analista-pro-'+x.dia+'.json')}})},60)})}
 function excluir(){var u=user();if(!u||u.isAnonymous){T('Entre na sua conta para pedir a exclusão.','aviso');return}if(!window.APUI)return;
 APUI.modal({titulo:'⚠️ Excluir minha conta',html:'<p>Isso pede ao ADM para <b>apagar sua conta e todos os seus dados</b> (campeonatos, Ponto Corrido, check-ins e fotos). Depois de apagado, <b>não tem como voltar</b>.</p><p>Antes, baixe seus dados se quiser guardar.</p><div class="apx-form"><label>Para confirmar, digite <b>EXCLUIR</b><input data-f="cf" maxlength="10" autocomplete="off"></label><label>Motivo (opcional)<input data-f="mt" maxlength="200"></label></div>',
 botoes:[{texto:'Cancelar',tipo:'normal'},{texto:'Pedir exclusão',tipo:'perigo',acao:function(){var L=function(q){var a=document.querySelectorAll(q);return a[a.length-1]},cf=L('[data-f=cf]'),mt=L('[data-f=mt]');
 if(!cf||cf.value.trim().toUpperCase()!=='EXCLUIR'){T('Digite EXCLUIR para confirmar.','aviso');return false}
 var txt='[LGPD] PEDIDO DE EXCLUSÃO DE CONTA E DADOS\nConta: '+(u.email||'')+'\nUID: '+u.uid+'\nData: '+new Date().toLocaleString('pt-BR')+(mt&&mt.value.trim()?'\nMotivo: '+mt.value.trim().slice(0,200):'');
-firebase.firestore().collection('admMessages').add({uid:u.uid,email:u.email||'',text:txt,read:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){T('Pedido enviado. O ADM apaga em até 15 dias e responde em Falar com ADM.','sucesso')},function(){T('Não foi possível enviar agora. Tente de novo com internet.','erro')})}}]})}
+firebase.firestore().collection('admMessages').add({uid:u.uid,email:u.email||'',text:txt,read:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){T('Pedido enviado. Acompanhe a solicitação em Falar com ADM.','sucesso')},function(){T('Não foi possível enviar agora. Tente de novo com internet.','erro')})}}]})}
 function cartao(){var p=document.getElementById('config');if(!p||document.getElementById('ap-priv'))return;var c=document.createElement('div');c.className='card';c.id='ap-priv';
-c.innerHTML='<h3>🔒 Privacidade e dados</h3><p class="muted">Seus dados são seus. Aqui você vê a política, baixa tudo o que o app guarda sobre você ou pede para apagar sua conta.</p><div class="ap-priv-bt"><button type="button" class="secondary" data-p="pol">📄 Política de Privacidade</button><button type="button" class="secondary" data-p="dados">⬇️ Baixar meus dados</button><button type="button" class="secondary" data-p="copias">🗂️ Cópias automáticas</button><button type="button" class="secondary ap-priv-x" data-p="excluir">🗑️ Excluir minha conta</button></div>';
+c.innerHTML='<h3>🔒 Privacidade e dados</h3><p class="muted">Seus dados são seus. Aqui você vê a política, baixa uma cópia dos dados disponíveis neste aparelho ou pede para apagar sua conta.</p><div class="ap-priv-bt"><button type="button" class="secondary" data-p="pol">📄 Política de Privacidade</button><button type="button" class="secondary" data-p="dados">⬇️ Baixar meus dados</button><button type="button" class="secondary" data-p="copias">🗂️ Cópias automáticas</button><button type="button" class="secondary ap-priv-x" data-p="excluir">🗑️ Excluir minha conta</button></div>';
 p.appendChild(c);c.addEventListener('click',function(e){var b=e.target.closest('[data-p]');if(!b)return;var k=b.dataset.p;if(k==='pol'){if(window.APPrivacidade)APPrivacidade()}else if(k==='dados')meusDados();else if(k==='copias')copias();else (window.APReauth?APReauth():Promise.resolve()).then(excluir,function(){})})}
 function tenta(){cartao();if(!document.getElementById('ap-priv'))setTimeout(tenta,1500)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',tenta);else tenta();
