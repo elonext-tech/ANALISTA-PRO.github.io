@@ -109,8 +109,8 @@ setTimeout(tick,50)})();
   <strong style="display:block;margin:5px 0">ANALISTA PRO no celular ou PC</strong>
   <p style="font-size:12px;color:#bdc9d9;line-height:1.5;margin:7px 0 12px">Você pode usar o site normalmente ou tocar em Baixar APK para instalar no Android. No computador, use a opção abaixo.</p>
 
-  <button type="button" id="downloadApkBtn" style="display:block;width:100%;margin:0 0 10px;background:linear-gradient(120deg,#ffb02e,#ff891b);color:#0f141a;font-weight:800">⬇️ BAIXAR APK</button>
-  <p id="downloadApkInfo" role="status" aria-live="polite" style="font-size:12px;color:#d5e2ed;margin:0 0 10px">O APK só será baixado quando você apertar o botão. É opcional: você pode usar o site normalmente.</p>
+  <a id="downloadApkBtn" href="https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest/download/ANALISTA-PRO.apk" style="display:block;box-sizing:border-box;text-align:center;text-decoration:none;font-weight:800">⬇ BAIXAR APK PARA ANDROID</a>
+  <a href="https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest" style="display:block;text-align:center;color:#a9dbff;font-size:13px;padding:12px">Se o download falhar, abrir página da versão</a>
   <button type="button" id="installV9Button" style="width:100%;background:linear-gradient(120deg,#20d9ab,#159cda);color:#07101a">💻 Instalar versão para Chrome/PC</button>
   <button type="button" id="shareV9Button" class="ghost" style="width:100%;margin-top:8px">📤 Enviar link pelo WhatsApp</button>
   <p id="installV9Info" style="font-size:12px;color:#d7e4f4;margin:10px 0 0" aria-live="polite"></p>
@@ -1356,24 +1356,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForAp
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();</script>
-<script id="ap-download-direto-v13">(function(){
-'use strict';
-const APK='https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest/download/ANALISTA-PRO.apk';
-function preparar(){
-const btn=document.getElementById('downloadApkBtn');
-const info=document.getElementById('downloadApkInfo');
-if(!btn || btn.dataset.apDownloadReady==='1') return;
-btn.dataset.apDownloadReady='1';
-btn.onclick=function(event){
-event.preventDefault();
-event.stopImmediatePropagation();
-if(info) info.textContent='Iniciando o download do APK...';
-window.location.assign(APK);
-};
-}
-if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',preparar,{once:true});
-else preparar();
-})();</script>
+
 
 <!-- V12: menu em grade controlado pelo ADM; sem alterações nas funções existentes -->
 
