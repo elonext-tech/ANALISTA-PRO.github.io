@@ -4,24 +4,29 @@ on:
     branches: [correcao/download-publico]
   workflow_dispatch:
   page_build:
-permissions: {}
+permissions:
+  contents: read
 jobs:
   publico:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
       - name: Abrir site e baixar APK sem login
         run: |
           set -euo pipefail
           site=https://elonext-tech.github.io/ANALISTA-PRO.github.io/
           curl -fsSL --retry 3 "$site" -o site.html
           grep -q 'id="downloadApkBtn"' site.html
-          url=https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest/download/ANALISTA-PRO.apk
-          grep -Fq "$url" site.html
+          url=https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/android-1.18-teste/ANALISTA-PRO.apk
+          grep -Fq "id=\"downloadApkBtn\" href=\"$url\"" site.html
           curl -fsSL --retry 3 "$url" -o app.apk
-          sha256sum app.apk
+          echo '07acc7a75eb165dac45202d86035ee31ad26d978767bcb2a05845da686b95e0c  app.apk' | sha256sum -c -
+          python3 tests/apk_origin.py app.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt" dump badging app.apk > info
           head -1 info
-          grep -q "package: name='com.analistapro.app'" info
+          grep -q "package: name='com.analistapro.app' versionCode='18' versionName='1.18'" info
           "$tools/apksigner" verify --print-certs app.apk | grep -F '32c81471cfbe6128ced10b9979f766967f20e27f46ec3d9a56ca722c1bbd485f'
