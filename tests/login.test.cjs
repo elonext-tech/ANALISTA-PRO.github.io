@@ -1,0 +1,33 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync('index.html','utf8');
+const tx=fs.readFileSync('transmitir.html','utf8');
+const origin='https://elonext-tech.github.io';
+test('retorno de e-mail e configuração Web do transmissor',()=>{
+ const urls=[...html.matchAll(/sendEmailVerification\(\{url:'([^']+)'/g)];
+ assert.ok(urls.length>=4);
+ for(const [,url] of urls)assert.equal(url,origin+'/ANALISTA-PRO.github.io/');
+ const key=s=>s.match(/AIza[\w-]+/)?.[0];
+ assert.ok(key(html)&&key(html)===key(tx));
+});
+function setup(native=false,anonymous=false){
+ const btn={style:{}},msg={classList:{add(){},remove(){}},setAttribute(){}};
+ let action='';
+ const location=new URL(origin);
+ const auth=()=>({currentUser:anonymous?{isAnonymous:true,linkWithPopup(){action='link'}}:null,
+ signInWithPopup(){action='popup';throw {code:'auth/unauthorized-domain',message:'private'}}});
+ auth.GoogleAuthProvider=class{setCustomParameters(){}};
+ const firebase={auth,apps:[{}]};
+ const code=html.split('<script id="ap-auth-google-visitante-final">')[1].split('</script>')[0];
+ vm.runInNewContext(code,{window:{firebase,location},firebase,location,navigator:{userAgent:native?'AnalistaProNative/1':'Chrome'},document:{getElementById:k=>({googleSignInBtn:btn,authMsg:msg})[k]}});
+ return {btn,msg,location,action:()=>action,click:()=>btn.onclick({preventDefault(){},stopImmediatePropagation(){}})};
+}
+test('erro de domínio mostra orientação e libera nova tentativa',async()=>{
+ const x=setup();await x.click();assert.equal(x.action(),'popup');assert.equal(x.btn.disabled,false);
+ assert.ok(x.msg.textContent.includes('elonext-tech.github.io'));assert.ok(!x.msg.textContent.includes('private'));
+});
+test('login Android usa a integração nativa',async()=>{
+ const x=setup(true);await x.click();assert.equal(x.location.href,'analistapro://login');assert.equal(x.action(),'');
+});
+test('visitante preserva a opção de vincular conta',async()=>{
+ const x=setup(false,true);await x.click();assert.equal(x.action(),'link');
+});

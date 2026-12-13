@@ -84,7 +84,7 @@ if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || !navigator.mediaD
 else auth.onAuthStateChanged((u) => { if (desTr) { desTr(); desTr = null; }
   if (sessao) encerra('parou');
   autorizado = ''; campIds = []; tela('tLogin'); if (u && !u.isAnonymous) confere(u); });
-$('entrar').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => aviso('Não deu para entrar: ' + (e.code || e.message)));
+$('entrar').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => aviso(e.code==='auth/unauthorized-domain' ? 'Domínio sem autorização no Firebase. Informe ao administrador o endereço '+location.hostname : 'Confira a conexão e permita a janela de login do Google.'));
 $('sair').onclick = () => auth.signOut();
 document.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { if (noAr) return; qual = b.dataset.q; document.querySelectorAll('[data-q]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
 

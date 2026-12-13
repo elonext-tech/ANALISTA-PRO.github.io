@@ -2995,11 +2995,20 @@ btn.style.display='block';
 btn.onclick=async function(e){
 e.preventDefault();e.stopImmediatePropagation();
 if(native){window.location.href='analistapro://login';return;}
+if(btn.disabled)return;
 btn.disabled=true;
+if(msg){msg.textContent='';msg.classList.add('hidden');msg.setAttribute('role','status')}
 try{
 if(auth.currentUser?.isAnonymous) await auth.currentUser.linkWithPopup(provider);
 else await auth.signInWithPopup(provider);
-}catch(err){tell('Google: '+(err.message||err.code||'Erro ao entrar'));}
+}catch(err){const avisos={
+ 'auth/unauthorized-domain':'O Google ainda não foi autorizado neste endereço. Informe ao administrador o domínio '+location.hostname+'.',
+ 'auth/popup-blocked':'Permita a janela de login no navegador e tente novamente.',
+ 'auth/popup-closed-by-user':'Login cancelado. Você pode tentar de novo.',
+ 'auth/network-request-failed':'Confira a internet e tente entrar novamente.',
+ 'auth/credential-already-in-use':'Esta conta Google já está cadastrada. Preserve os dados do visitante antes de trocar de conta.'
+};
+tell(avisos[err?.code]||'Não foi possível entrar com Google. Tente novamente.');}
 finally{btn.disabled=false;}
 };
 const guest=document.getElementById('apLoginGuest');
