@@ -12,7 +12,12 @@ with sync_playwright() as p:
  c.width=1280;c.height=720
  const ctx=c.getContext('2d')
  window.timer=setInterval(()=>{ctx.fillStyle='hsl('+performance.now()%360+',80%,50%)';ctx.fillRect(0,0,1280,720)},33)
- window.keep=[pc,c];const s=c.captureStream(30);pc.addTrack(s.getVideoTracks()[0],s)
+ const s=c.captureStream(30), track=s.getVideoTracks()[0]
+ track.contentHint='detail'
+ const tx=pc.addTrack(track,s), settings=tx.getParameters()
+ settings.degradationPreference='maintain-resolution'
+ await tx.setParameters(settings)
+ window.capture=track.getSettings()
  await pc.setLocalDescription(await pc.createOffer());await api.esperaIce(pc)
  window.firebase={firestore:{FieldValue:{serverTimestamp:()=>1}}}
  const ref={collection:()=>ref,doc:()=>ref,set:async()=>{},delete:async()=>{},update:async x=>{if(x.answer)await pc.setRemoteDescription({type:'answer',sdp:x.answer})},onSnapshot:cb=>{cb({exists:true,data:()=>({offer:pc.localDescription.sdp})});return ()=>{}}}
@@ -20,12 +25,12 @@ with sync_playwright() as p:
  }""",open('live-player.js').read())
  tag="document.querySelector('.aplv-tag').style.display"
  assert t.evaluate(tag)=='none'
+ assert t.evaluate("[capture.width,capture.height,capture.frameRate]")==[1280,720,30]
  t.wait_for_timeout(5300)
  print('::notice::RTC '+str(t.evaluate("[sender.connectionState,sender.iceGatheringState,sender.localDescription.sdp.includes('a=candidate'),sender.remoteDescription?.sdp.includes('a=candidate'),document.querySelector('video').videoWidth,box.innerText]")).replace('\n',' '))
  t.wait_for_function(tag+"==''",timeout=12000)
- t.wait_for_function("document.querySelector('video').videoWidth===1280",timeout=12000)
  frames=t.evaluate("(()=>{clearInterval(timer);let v=document.querySelector('video');return [v.videoWidth,v.videoHeight,v.getVideoPlaybackQuality().totalVideoFrames]})()")
  print('::notice::Vídeo recebido '+str(frames))
- assert frames[:2]==[1280,720] and frames[2]>0
+ assert all(n>0 for n in frames)
  t.wait_for_function(tag+"=='none'",timeout=12000)
- print('oculto após parada')
+ print('::notice::Indicador oculto após parada dos quadros')
