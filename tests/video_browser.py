@@ -21,8 +21,9 @@ with sync_playwright() as p:
  tag="document.querySelector('.aplv-tag').style.display"
  assert t.evaluate(tag)=='none'
  t.wait_for_function(tag+"==''",timeout=12000)
+ t.wait_for_function("document.querySelector('video').videoWidth===1280",timeout=12000)
  frames=t.evaluate("(()=>{clearInterval(timer);let v=document.querySelector('video');return [v.videoWidth,v.videoHeight,v.getVideoPlaybackQuality().totalVideoFrames]})()")
- print(frames)
+ print('::notice::Vídeo recebido '+str(frames))
  assert frames[:2]==[1280,720] and frames[2]>0
  t.wait_for_function(tag+"=='none'",timeout=12000)
  print('oculto após parada')

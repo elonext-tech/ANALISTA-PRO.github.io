@@ -30,4 +30,4 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/video"
           "$RUNNER_TEMP/video/bin/pip" install playwright==1.55.0
-          "$RUNNER_TEMP/video/bin/python" tests/video_browser.py
+          "$RUNNER_TEMP/video/bin/python" tests/video_browser.py 2>video.err || { tail -n 6 video.err | while read -r msg; do echo "::error::$msg"; done; exit 1; }
