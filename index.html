@@ -2521,37 +2521,87 @@ document.getElementById('ppShareButton').onclick=async()=>{const url=location.hr
 async function openPublicChampionship(){
 const rawCode=new URLSearchParams(location.search).get('camp');if(!rawCode)return;
 const shortCode=/^[a-z2-9]{8}$/.test(rawCode);
-const longMatch=/^(pc-[A-Za-z0-9_-]{4,128})(?:__([A-Za-z0-9_-]{1,40}))?$/.exec(rawCode);
-if(!shortCode&&!longMatch){document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Link inválido</h2><p>Confira o endereço da tabela pública.</p></main>';return}
-const code=longMatch?longMatch[1]:rawCode;
-const forcedMode=longMatch?(longMatch[2]||''):'';
-const CK='ap_pub_cache_v2_'+rawCode;
-const fmt=t=>{try{return new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+const [base,mode,...extra]=rawCode.split('__');
+const fixed=/^pc-[A-Za-z0-9_-]{4,128}$/.test(base)&&!extra.length&&(mode===undefined||/^[A-Za-z0-9_-]{1,40}$/.test(mode));
+if(!shortCode&&!fixed){document.body.innerHTML='<main style="padding:32px;color:white">Link de tabela inválido.</main>';return}
+const code=shortCode?rawCode:base,forcedMode=mode||'';
+const collection=shortCode?'campPub':'publicChampionships';
+try{localStorage.removeItem('ap_pub_cache_v2_'+rawCode)}catch{}
 const view=pub=>{const chosen=forcedMode||(document.getElementById('ppModePicker')?.value||'normal');const key=pub.publicModes?.[chosen]?chosen:'normal';const sel=pub.publicModes?.[key];return sel?{...pub,...sel,publicModes:pub.publicModes,customModes:pub.customModes,__displayMode:key}:pub};
 const badge=(txt,kind)=>{let b=document.getElementById('apPubSync');if(!b){b=document.createElement('div');b.id='apPubSync';b.setAttribute('role','status');document.body.append(b)}b.textContent=txt;b.className=kind||'';clearTimeout(b.__t);if(kind==='ok')b.__t=setTimeout(()=>b.remove(),2600)};
 const css=document.createElement('style');css.textContent='#apPubSync{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483600;max-width:calc(100vw - 24px);padding:9px 14px;border-radius:999px;font:700 12px system-ui;color:#e8f6ff;background:#0c2236ee;border:1px solid #2f8fc8;box-shadow:0 6px 20px #0008;text-align:center}#apPubSync.warn{border-color:#e0a83a;color:#ffe2a6}#apPubSync.ok{border-color:#3ddc97;color:#c9ffe6}#apPubLoading{min-height:100vh;display:grid;place-items:center;background:#060d17;color:#cfe8ff;font:600 15px system-ui}#apPubLoading i{display:block;width:38px;height:38px;margin:0 auto 12px;border-radius:50%;border:3px solid #1d4a6b;border-top-color:#45d1ff;animation:apPubSpin .8s linear infinite}@keyframes apPubSpin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#apPubLoading i{animation:none}}';
 const keepState=()=>{const g=id=>document.getElementById(id);return {season:g('ppTabSeason')?.classList.contains('ppPeriodActive'),ps:g('ppPeriodSeason')?.value,pd:g('ppPeriodDay')?.value,sd:g('ppSeasonDay')?.value,pl:g('ppPodiumLimit')?.value,y:scrollY}};
 const restore=k=>{if(!k)return;const g=id=>document.getElementById(id);const set=(id,v)=>{const el=g(id);if(el&&v!=null&&[...el.options].some(o=>o.value===v)){el.value=v;el.dispatchEvent(new Event('change'))}};
 if(k.season)g('ppTabSeason')?.click();set('ppPeriodSeason',k.ps);set('ppPeriodDay',k.pd);set('ppSeasonDay',k.sd);set('ppPodiumLimit',k.pl);requestAnimationFrame(()=>scrollTo(0,k.y))};
-let lastJson='',shown=false,savedAt=0;
+let lastJson='',shown=false,first=true;
 const paint=pub=>{const k=shown?keepState():null;window.__apPcPublicSource=pub;renderPublicPremium(view(pub));document.head.append(css);shown=true;if(forcedMode){const picker=document.getElementById('ppModePicker');if(picker&&[...picker.options].some(o=>o.value===forcedMode))picker.value=forcedMode}restore(k)};
-try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.data&&c.data.published===true){lastJson=JSON.stringify(c.data);savedAt=c.savedAt||0;paint(c.data);badge('Atualizando… exibindo a versão salva em '+fmt(savedAt))}}catch(e){}
 if(!shown){document.body.innerHTML='<main id="apPubLoading" class="apx-load-wrap">'+(window.APXLoader?APXLoader.html('Carregando tabela…'):'<div><i></i>Carregando tabela…</div>')+'</main>';document.head.append(css)}
-const fail=msg=>{if(!shown)addEventListener('online',()=>location.reload(),{once:true});if(shown){badge('Sem conexão: exibindo a versão salva em '+fmt(savedAt)+'.','warn')}else{document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Campeonato indisponível</h2><p>'+String(msg).replace(/[<>]/g,'')+'</p><button type="button" onclick="location.reload()" style="padding:12px 18px;border-radius:12px;border:0;background:#45d1ff;color:#04121c;font-weight:800">Tentar novamente</button></main>'}};
-let retries=0;while(!db()&&retries++<40)await new Promise(r=>setTimeout(r,250));
-if(!db())return fail('Firebase indisponível. Verifique a conexão.');
-if(!navigator.onLine&&shown)badge('Sem conexão: exibindo a versão salva em '+fmt(savedAt)+'.','warn');
-let first=true;
-db().collection(shortCode?'campPub':'publicChampionships').doc(code).onSnapshot(s=>{
-// O primeiro snapshot pode vir do cache local. Não apague a tabela/cache antes de confirmar no servidor.
-if((!s.exists||s.data().published!==true)&&s.metadata&&s.metadata.fromCache){if(!shown)badge('Verificando publicação no servidor…');return}
-if(!s.exists||s.data().published!==true){try{localStorage.removeItem(CK)}catch(e){}document.getElementById('apPubSync')?.remove();document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Campeonato indisponível</h2><p>Campeonato não encontrado ou não publicado.</p></main>';shown=false;lastJson='';return}
-const fresh=s.data();let json='';try{json=JSON.stringify(fresh)}catch(e){}
-if(!json||json!==lastJson){lastJson=json;paint(fresh);try{savedAt=Date.now();if(json.length<1800000)localStorage.setItem(CK,JSON.stringify({savedAt,data:fresh}))}catch(e){ }}
-if(document.getElementById('apPubSync'))badge('✓ Tabela atualizada','ok');
+
+let stop,done=false,verified=false,retry,deadline;
+const abort=new AbortController();
+function cancel(){clearTimeout(retry);clearTimeout(deadline);abort.abort()}
+function fail(message){
+ if(done)return;
+ done=true;cancel();stop?.();delete window.__apPcPublicSource;
+ document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Tabela indisponível</h2><p id="pubReason"></p><button type="button" id="pubRetry">Tentar novamente</button></main>';
+ document.getElementById('pubReason').textContent=message;
+ document.getElementById('pubRetry').onclick=()=>location.reload();
+ if(!navigator.onLine)addEventListener('online',()=>location.reload(),{once:true});
+}
+const unavailable='Tabela não publicada ou sem acesso público. Confira o link com o organizador.';
+function display(fresh){
+ if(done)return;
+ if(fresh?.published!==true)return fail(unavailable);
+ verified=true;cancel();
+ try{
+  const json=JSON.stringify(fresh);
+  if(json!==lastJson){paint(fresh);lastJson=json}
+ }catch(e){return fail('Não foi possível exibir os dados da tabela. Avise o organizador.')}
+ if(document.getElementById('apPubSync'))badge('✓ Tabela atualizada','ok');
 if(first){first=false;
 try{const visitCode=shortCode?rawCode:code;const visitKey='ap_visit_'+visitCode;if(!sessionStorage.getItem(visitKey)){sessionStorage.setItem(visitKey,'1');db().collection('publicVisits').add({championshipId:visitCode,ownerUid:fresh.ownerUid||'',createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(err=>{sessionStorage.removeItem(visitKey);console.warn('Contador de visitas indisponível; confira regras do Firestore',err)})}}catch(err){console.warn('Contador de visitas indisponível',err)}}
-},err=>{console.warn('Atualização pública:',err);fail(err.code==='permission-denied'?'Sem permissão para ler este campeonato.':(err.message||'Falha de conexão.'))});
+
+}
+// A leitura HTTP pública usa as mesmas regras do Firestore quando a conexão contínua não responde.
+function decode(v){
+ if(v.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,decode(x)]));
+ if(v.arrayValue)return (v.arrayValue.values||[]).map(decode);
+ if('integerValue' in v)return Number(v.integerValue);
+ return v.stringValue??v.booleanValue??v.doubleValue??v.timestampValue??null;
+}
+let requested=false;
+async function readOnce(){
+ if(requested||done||verified)return;
+ requested=true;
+ try{
+  const response=await fetch('https://firestore.googleapis.com/v1/projects/analista-ff/databases/(default)/documents/'+collection+'/'+encodeURIComponent(code),{credentials:'omit',cache:'no-store',signal:abort.signal});
+  if(done||verified)return;
+  if(response.status===403||response.status===404)return fail(unavailable);
+  if(!response.ok)return;
+  const doc=await response.json();
+  if(!done&&!verified)display(decode({mapValue:doc}));
+ }catch{} // O listener ainda pode responder até o prazo final.
+}
+deadline=setTimeout(()=>fail('O servidor não respondeu. Confira a internet e tente novamente.'),15000);
+retry=setTimeout(readOnce,4000);
+if(navigator.onLine===false)return fail('Sem internet. Reconecte para abrir a tabela.');
+try{
+ let retries=0;while(!done&&!db()&&retries++<32)await new Promise(r=>setTimeout(r,250));
+ if(done||!db())return;
+ stop=db().collection(collection).doc(code).onSnapshot({includeMetadataChanges:true},snap=>{
+  if(done)return;
+  if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites){
+   if(!shown)badge('Verificando publicação no servidor…');
+   return;
+  }
+  display(snap.exists?snap.data():null);
+ },err=>{
+  if(/permission-denied|unauthenticated/.test(err.code))return fail(unavailable);
+  if(verified)badge('Atualizações pausadas. Recarregue a tabela.','warn');
+  else readOnce();
+ });
+ if(done)stop?.();
+}catch{readOnce()}
 }
 if(new URLSearchParams(location.search).has('camp')){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',openPublicChampionship);else openPublicChampionship()}
 function mount(){
