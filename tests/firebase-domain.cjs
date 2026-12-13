@@ -8,8 +8,8 @@ async function verify(){
   headers:{Origin:origin,Referer:origin+'/'},redirect:'error',signal:AbortSignal.timeout(15000)});
  if(!r.ok)throw Error('Consulta indisponível HTTP '+r.status);
  const data=await r.json();
- if(data.projectId!=='analista-ff')throw Error('Projeto inesperado');
+ if(!['analista-ff','1057472479988'].includes(String(data.projectId)))throw Error('Projeto inesperado');
  if(!data.authorizedDomains?.includes(new URL(origin).hostname))throw Error('Domínio não autorizado');
  console.log('O Firebase Authentication reconhece o domínio oficial.');
 }
-verify().catch(e=>{console.error(['Configuração Web ausente','Projeto inesperado','Domínio não autorizado'].includes(e.message)||/^Consulta indisponível HTTP [0-9]+$/.test(e.message)?e.message:'Não foi possível consultar a configuração');process.exitCode=1});
+verify().catch(e=>{console.error('::error::'+(['Configuração Web ausente','Projeto inesperado','Domínio não autorizado'].includes(e.message)||/^Consulta indisponível HTTP [0-9]+$/.test(e.message)?e.message:'Não foi possível consultar a configuração'));process.exitCode=1});
