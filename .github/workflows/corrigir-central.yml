@@ -24,4 +24,6 @@ jobs:
         run: |
           node --test tests/central.test.cjs
           node --test tests/repository.test.cjs
+          node --test tests/login.test.cjs
+          node tests/firebase-domain.cjs
           git diff --exit-code HEAD -- index.html
