@@ -8,14 +8,21 @@ with sync_playwright() as p:
  t.evaluate("""async src=>{
  const api=await import(URL.createObjectURL(new Blob([src],{type:'text/javascript'})))
  api.ICE.splice(0)
+ const pc=new RTCPeerConnection(), c=document.createElement('canvas')
  c.width=1280;c.height=720
  const ctx=c.getContext('2d')
  window.timer=setInterval(()=>{ctx.fillStyle='hsl('+performance.now()%360+',80%,50%)';ctx.fillRect(0,0,1280,720)},33)
  window.keep=[pc,c];const s=c.captureStream(30);pc.addTrack(s.getVideoTracks()[0],s)
+ await pc.setLocalDescription(await pc.createOffer());await api.esperaIce(pc)
  window.firebase={firestore:{FieldValue:{serverTimestamp:()=>1}}}
+ const ref={collection:()=>ref,doc:()=>ref,set:async()=>{},delete:async()=>{},update:async x=>{if(x.answer)await pc.setRemoteDescription({type:'answer',sdp:x.answer})},onSnapshot:cb=>{cb({exists:true,data:()=>({offer:pc.localDescription.sdp})});return ()=>{}}}
  api.abrir(box,{dono:'local',db:ref,auth:{currentUser:{uid:'viewer'}}})
  }""",open('live-player.js').read())
  tag="document.querySelector('.aplv-tag').style.display"
  assert t.evaluate(tag)=='none'
- print(t.evaluate("(()=>{clearInterval(timer);let v=document.querySelector('video');return [v.videoWidth,v.videoHeight,v.getVideoPlaybackQuality().totalVideoFrames]})()"))
+ t.wait_for_function(tag+"==''",timeout=12000)
+ frames=t.evaluate("(()=>{clearInterval(timer);let v=document.querySelector('video');return [v.videoWidth,v.videoHeight,v.getVideoPlaybackQuality().totalVideoFrames]})()")
+ print(frames)
+ assert frames[:2]==[1280,720] and frames[2]>0
+ t.wait_for_function(tag+"=='none'",timeout=12000)
  print('oculto após parada')
