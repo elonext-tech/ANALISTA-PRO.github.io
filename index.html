@@ -2,16 +2,56 @@
 <html lang="pt-BR"><head>
 <!-- © 2026 ANALISTA PRO. Todos os direitos reservados. Código, marca e layout do ANALISTA PRO; cópia ou redistribuição sem autorização não é permitida. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.gstatic.com https://www.google.com https://apis.google.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https://*.googleapis.com https://www.google.com https://apis.google.com https://*.firebaseio.com wss://*.firebaseio.com https://*.firebaseapp.com https://www.gstatic.com https://divine-frog-f5beanalista-cloud.junhodorval.workers.dev https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; frame-src 'self' https://www.google.com https://analista-ff.firebaseapp.com https://central-adm-f9b27.firebaseapp.com https://accounts.google.com https://apis.google.com; worker-src 'self' blob: https://cdn.jsdelivr.net; child-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="referrer" content="strict-origin">
 <!-- INDEX_13 |Download direto do APK; preservar Firebase e modulos --><script>(function(){try{var q=new URLSearchParams(location.search),l=q.get('live');if(l&&!q.get('camp')&&/^[A-Za-z0-9_-]{4,90}$/.test(l)){q.set('camp',l);history.replaceState(null,'',location.pathname+'?'+q.toString()+location.hash)}}catch(e){}})();</script><script>window.AP_ANDROID_WEBVIEW=/Android/i.test(navigator.userAgent||'') && (/(?:; wv\)|\bwv\b|Version\/[\d.]+.*Chrome\/[\d.]+)/i.test(navigator.userAgent||'') || /AnalistaProNative\/1/.test(navigator.userAgent||''));</script>
 
+<script id="ap-public-links">
+window.APLinks=(()=>{
+  const here=new URL(location.href);
+  if(here.searchParams.has('checklist')&&!here.searchParams.has('checkin')&&!here.searchParams.has('camp')){
+    here.searchParams.set('checkin',here.searchParams.get('checklist'));
+    here.searchParams.delete('checklist');
+    history.replaceState(history.state,'',here);
+  }
+  function url(key,value){
+    const u=new URL(location.href);u.hash='';u.search='';
+    u.searchParams.set(key,value);return u.href;
+  }
+  function parse(code){
+    if(typeof code!=='string')return null;
+    const [base,mode,...rest]=code.split('__');
+    if(rest.length||!/^pc-[A-Za-z0-9_-]{4,128}$/.test(base))return null;
+    if(mode!==undefined&&!/^[A-Za-z0-9_-]{1,40}$/.test(mode))return null;
+    return [code,base,mode];
+  }
+  function table(data){
+    const allowed=['id','name','banner','posterBackground','start','end','teams','matches','manualTotals','manualPlayerKills','manualDays','scores','killPoint','themeColor','theme','schedule','seasons','activeSeasonId','mvps','activeMode','customModes','publicModes','published'];
+    const privateField=/^(?:email|phone|whatsapp|telefone|celular|zap|zapDono|grupo|contato|contatos|senha|password|token|codigo|codes|users|account|ownerUid|uid|priv|private|__proto__|constructor|prototype)$/i;
+    function clean(v){
+      if(Array.isArray(v))return v.map(clean);
+      if(!v||typeof v!=='object')return v;
+      return Object.fromEntries(Object.entries(v).filter(([k])=>!privateField.test(k)).map(([k,x])=>[k,clean(x)]));
+    }
+    return clean(Object.fromEntries(Object.entries(data).filter(([k])=>allowed.includes(k))));
+  }
+  async function revokeHelper(db,pc,docId){
+    const base=String(pc).split('__')[0];
+    if(!base.startsWith('pc-')||!String(docId).startsWith(base+'__'))throw Error('Ajudante inválido');
+    const batch=db.batch();
+    batch.delete(db.collection('pcAjudantes').doc(docId));
+    batch.update(db.collection('pcCheckinPriv').doc(base),{convite:firebase.firestore.FieldValue.delete()});
+    await batch.commit();
+  }
+  return {url,parse,table,revokeHelper};
+})();
+</script>
 <!-- ANALISTA PRO: versão para regras Firestore V7, link público e tabela fixa --><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>ANALISTA PRO | Campeonatos e Análises de Free Fire</title><meta content="#111827" name="theme-color"/><meta content="yes" name="mobile-web-app-capable"/><meta content="yes" name="apple-mobile-web-app-capable"/><meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/><meta content="Analista FF" name="apple-mobile-web-app-title"/><meta content="ANALISTA PRO: aplicativo para campeonatos de Free Fire, gerenciamento de equipes, pontuação, tabelas, análises de jogadores e resultados de partidas." name="description"/><meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://oanalistapro.github.io/ANALISTA-PRO.github.io/">
+<link rel="canonical" href="https://elonext-tech.github.io/ANALISTA-PRO.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ANALISTA PRO">
 <meta property="og:title" content="ANALISTA PRO | Campeonatos e Análises de Free Fire">
 <meta property="og:description" content="Gerencie campeonatos, equipes, pontuação e análises de jogadores de Free Fire no ANALISTA PRO.">
-<meta property="og:url" content="https://oanalistapro.github.io/ANALISTA-PRO.github.io/">
+<meta property="og:url" content="https://elonext-tech.github.io/ANALISTA-PRO.github.io/">
 <link rel="manifest" href="./manifest.webmanifest"><meta name="application-name" content="ANALISTA PRO"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
 
 
@@ -241,7 +281,7 @@ setTimeout(tick,50)})();
 </div>
 </section>
 <section class="page" id="config"><div class="hero"><h1>Configuração do campeonato</h1><p class="muted">Tudo que você alterar aqui vale somente para o seu campeonato. O ADM continua vendo e administrando todos os campeonatos.</p></div><div class="card"><h3>🎨 Identidade e formato</h3><div class="field"><label>Nome do campeonato<input id="champName"/></label><label>Número máximo de equipes<input id="maxTeams" max="100" min="1" type="number"/></label><label>Número de quedas<input id="numRounds" max="100" min="1" type="number"/></label><label>Pontos por kill<input id="killPoint" min="0" step="0.1" type="number"/></label><label>Bônus Booyah<input id="booyahBonus" min="0" step="0.1" type="number"/></label><label>Meta Champion Rush<input id="rushTarget" min="1" type="number"/></label></div><div class="check"><input id="rushMode" type="checkbox"/><span>Ativar modo Champion Rush</span></div><div class="check"><input id="lockResults" type="checkbox"/><span>Bloquear alterações nos resultados já lançados</span></div><h3>📊 Tabela de pontuação</h3><p class="mini">Defina a pontuação de cada colocação. O usuário pode criar uma tabela totalmente nova para cada campeonato.</p><div class="field" id="placementEditor"></div><div class="actions"><button onclick="saveConfig()">💾 Salvar configuração</button><button class="ghost" onclick="resetPlacement()">↺ Restaurar tabela padrão</button><button class="ghost" onclick="exportData()">⬇️ Exportar backup</button><button class="ghost" onclick="document.getElementById('fileImport').click()">⬆️ Importar backup</button><input accept="application/json" class="hidden" id="fileImport" onchange="importData(event)" type="file"/></div></div></section>
-<section class="page" id="campeonatos"><div class="hero"><h1>Meus campeonatos</h1><p class="muted">Crie quantos campeonatos quiser — o ANALISTA PRO é 100% gratuito. Cada campeonato tem sua própria tabela, pontuação, quedas e regras.</p></div><div class="card"><div class="grid2"><div><h3>➕ Criar novo campeonato</h3><p class="muted">Cada campeonato desbloqueia: equipes, quedas, pontuação,, configurações, resultados e compartilhamento.</p><div class="scorebox" id="createChampStatus"></div><div class="actions"><button id="createChampBtn" onclick="requestNewChampionship()">🏆 Criar campeonato profissional</button></div><div class="msg hidden" id="paymentNotice"></div></div><div><h3>Como funciona</h3><ol class="muted"><li>Escolha o nome do campeonato.</li><li>Configure tabela, pontuação, quedas e regras.</li><li>Cadastre equipes, lance as quedas e compartilhe.</li></ol><p class="mini">Sem pagamentos, créditos ou período de teste: tudo é gratuito.</p></div></div></div><div class="card"><h3>Campeonatos criados neste dispositivo</h3><div id="champList"></div></div></section><section class="page" id="proteger-conta"><div class="hero"><h1>🔐 Proteger conta</h1><p class="muted">Sua identificação é fixa no Firebase. Proteja seu acesso e troque de conta com segurança.</p></div><div class="grid2"><div class="card"><h3>👤 Minha conta</h3><div id="apSecureIdentity" class="muted">Carregando...</div><div class="actions"><button type="button" id="apSecureCopy">📋 Copiar ID</button></div><p class="mini">Guarde o ID para atendimento com o ADM. O ID sozinho não permite entrar nem recuperar uma senha.</p></div><div class="card"><h3>🛡️ Vincular e-mail e senha</h3><p class="muted">Para conta de visitante, vincule um e-mail antes de sair. Assim você mantém o mesmo ID e seus dados.</p><div class="field"><label>E-mail<input id="apSecureLinkEmail" type="email" autocomplete="email" placeholder="seuemail@gmail.com"></label><label>Senha nova<input id="apSecureLinkPass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label></div><div class="actions"><button type="button" id="apSecureLink">🔒 Proteger minha conta</button><button type="button" id="apSecureVerify">📨 Reenviar verificação de e-mail</button></div></div><div class="card"><h3>🔄 Trocar de conta</h3><p class="muted">Entre com e-mail e senha da outra conta. A identificação muda para a conta escolhida, sem transferir dados.</p><div class="field"><label>E-mail<input id="apSecureSwitchEmail" type="email" autocomplete="username" placeholder="E-mail da outra conta"></label><label>Senha<input id="apSecureSwitchPass" type="password" autocomplete="current-password" placeholder="Senha da outra conta"></label></div><div class="actions"><button type="button" id="apSecureSwitch">Entrar na outra conta</button></div></div><div class="card"><h3>🆘 Recuperar acesso</h3><p class="muted">Informe o e-mail vinculado para receber o link oficial de redefinição de senha. O ID fixo pode ser informado ao ADM para localizar seu cadastro, mas não substitui a verificação de identidade.</p><div class="field"><label>E-mail da conta<input id="apSecureRecoverEmail" type="email" autocomplete="email" placeholder="E-mail cadastrado"></label><label>ID da conta (opcional)<input id="apSecureRecoverId" type="text" placeholder="UID Firebase para atendimento"></label></div><div class="actions"><button type="button" id="apSecureRecover">📩 Recuperar senha por e-mail</button></div></div></div><div class="card"><div id="apSecureMessage" role="status" aria-live="polite" class="muted">Sua conta fica conectada neste dispositivo até você escolher sair ou trocar.</div></div></section><section class="page" id="faleadm"><div class="hero"><h1>👑 Falar com ADM</h1><p class="muted">Envie uma mensagem privada para o administrador.</p></div><div class="card"><textarea id="admMsg" placeholder="Digite sua mensagem..." rows="5"></textarea><button class="primary" onclick="sendAdmMessage()">Enviar mensagem</button><div class="muted" id="admMsgStatus"></div></div></section><section id="sensi-lab" class="page"><div class="wrap"><div class="hero"><h1>🎯 Sensibilidade Free Fire</h1><p class="muted">Configure seu celular, sua pegada e seu estilo. Ferramenta gratuita para todos os usuários.</p></div><div class="card" style="padding:0;overflow:hidden"><iframe id="sensiLabFrame" title="Gerador de sensibilidade Free Fire" loading="lazy" style="display:block;width:100%;height:82vh;min-height:650px;border:0;background:var(--bg)" sandbox="allow-scripts allow-same-origin allow-popups" data-src="./sensi.html?v=12.6.0"></iframe></div></div></section><section class="page" id="dicas"><div class="hero"><h1>💡 Dicas e novidades</h1><p class="muted">Tudo o que o ANALISTA PRO faz, em poucas linhas. 100% gratuito.</p></div>
+<section class="page" id="campeonatos"><div class="hero"><h1>Meus campeonatos</h1><p class="muted">Crie quantos campeonatos quiser — o ANALISTA PRO é 100% gratuito. Cada campeonato tem sua própria tabela, pontuação, quedas e regras.</p></div><div class="card"><div class="grid2"><div><h3>➕ Criar novo campeonato</h3><p class="muted">Cada campeonato desbloqueia: equipes, quedas, pontuação,, configurações, resultados e compartilhamento.</p><div class="scorebox" id="createChampStatus"></div><div class="actions"><button id="createChampBtn" onclick="requestNewChampionship()">🏆 Criar campeonato profissional</button></div><div class="msg hidden" id="paymentNotice"></div></div><div><h3>Como funciona</h3><ol class="muted"><li>Escolha o nome do campeonato.</li><li>Configure tabela, pontuação, quedas e regras.</li><li>Cadastre equipes, lance as quedas e compartilhe.</li></ol><p class="mini">Sem pagamentos, créditos ou período de teste: tudo é gratuito.</p></div></div></div><div class="card"><h3>Campeonatos criados neste dispositivo</h3><div id="champList"></div></div></section><section class="page" id="proteger-conta"><div class="hero"><h1>🔐 Proteger conta</h1><p class="muted">Sua identificação é fixa no Firebase. Proteja seu acesso e troque de conta com segurança.</p></div><div class="grid2"><div class="card"><h3>👤 Minha conta</h3><div id="apSecureIdentity" class="muted">Carregando...</div><div class="actions"><button type="button" id="apSecureCopy">📋 Copiar ID</button></div><p class="mini">Guarde o ID para atendimento com o ADM. O ID sozinho não permite entrar nem recuperar uma senha.</p></div><div class="card"><h3>🛡️ Vincular e-mail e senha</h3><p class="muted">Para conta de visitante, vincule um e-mail antes de sair. Assim você mantém o mesmo ID e seus dados.</p><div class="field"><label>E-mail<input id="apSecureLinkEmail" type="email" autocomplete="email" placeholder="seuemail@gmail.com"></label><label>Senha nova<input id="apSecureLinkPass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres"></label></div><div class="actions"><button type="button" id="apSecureLink">🔒 Proteger minha conta</button><button type="button" id="apSecureVerify">📨 Reenviar verificação de e-mail</button></div></div><div class="card"><h3>🔄 Trocar de conta</h3><p class="muted">Entre com e-mail e senha da outra conta. A identificação muda para a conta escolhida, sem transferir dados.</p><div class="field"><label>E-mail<input id="apSecureSwitchEmail" type="email" autocomplete="username" placeholder="E-mail da outra conta"></label><label>Senha<input id="apSecureSwitchPass" type="password" autocomplete="current-password" placeholder="Senha da outra conta"></label></div><div class="actions"><button type="button" id="apSecureSwitch">Entrar na outra conta</button></div></div><div class="card"><h3>🆘 Recuperar acesso</h3><p class="muted">Informe o e-mail vinculado para receber o link oficial de redefinição de senha. O ID fixo pode ser informado ao ADM para localizar seu cadastro, mas não substitui a verificação de identidade.</p><div class="field"><label>E-mail da conta<input id="apSecureRecoverEmail" type="email" autocomplete="email" placeholder="E-mail cadastrado"></label><label>ID da conta (opcional)<input id="apSecureRecoverId" type="text" placeholder="UID Firebase para atendimento"></label></div><div class="actions"><button type="button" id="apSecureRecover">📩 Recuperar senha por e-mail</button></div></div></div><div class="card"><div id="apSecureMessage" role="status" aria-live="polite" class="muted">Sua conta fica conectada neste dispositivo até você escolher sair ou trocar.</div></div></section><section class="page" id="faleadm"><div class="hero"><h1>👑 Falar com ADM</h1><p class="muted">Envie uma mensagem privada para o administrador.</p></div><div class="card"><textarea id="admMsg" placeholder="Digite sua mensagem..." rows="5"></textarea><button class="primary" onclick="sendAdmMessage()">Enviar mensagem</button><div class="muted" id="admMsgStatus"></div></div></section><section id="sensi-lab" class="page"><div class="wrap"><div class="hero"><h1>🎯 Sensibilidade Free Fire</h1><p class="muted">Configure seu celular, sua pegada e seu estilo. Ferramenta gratuita para todos os usuários.</p></div><div class="card" style="padding:0;overflow:hidden"><iframe id="sensiLabFrame" title="Gerador de sensibilidade Free Fire" loading="lazy" style="display:block;width:100%;height:82vh;min-height:650px;border:0;background:var(--bg)" sandbox="allow-scripts allow-same-origin allow-popups" data-src="./sensi.html?v=12.20.1"></iframe></div></div></section><section class="page" id="dicas"><div class="hero"><h1>💡 Dicas e novidades</h1><p class="muted">Tudo o que o ANALISTA PRO faz, em poucas linhas. 100% gratuito.</p></div>
 <div class="card ap-cristal-card"><h3>🚀 Seu primeiro X-Treino em 5 passos</h3><ol class="apn-passos"><li><b>Ponto Corrido:</b> abra e cadastre os times com logo e banner.</li><li><b>Check-in:</b> na aba ✅ Check-in, defina o dia, o horário e até que horas confirmar.</li><li><b>Link:</b> copie o link fixo do check-in e mande uma vez no grupo. Ele abre sozinho toda semana.</li><li><b>Lançar:</b> depois das quedas, use 📷 Ler tabela: mande o print e confira antes de salvar.</li><li><b>Mostrar:</b> mande o link da tabela de visita e gere a arte Top 3 + MVP.</li></ol></div>
 <div class="grid2 apn-dicas">
 <div class="card"><h3>✅ Check-in automático</h3><p class="muted">Link fixo semanal, código por time, vagas e lista de espera, sala só para quem confirmou, presença, advertência e ajudantes.</p></div>
@@ -265,12 +305,12 @@ setTimeout(tick,50)})();
 <details><summary>O time não aparece no check-in.</summary><p class="muted">O time precisa estar cadastrado no Ponto Corrido. Depois de cadastrar, no check-in toque em ⋯ › Atualizar times no link.</p></details>
 <details><summary>Como apago uma queda lançada errada?</summary><p class="muted">No campeonato: em Quedas, toque em ↩️ Desfazer último ou em Excluir na linha. No Ponto Corrido: abra a tabela do dia e corrija os valores.</p></details>
 <details><summary>O app é pago?</summary><p class="muted">Não. Campeonato, Ponto Corrido, check-in, análise e todas as ferramentas são gratuitos.</p></details>
-</div></section><section class="page" id="admin"><div class="hero"><h1>🛡️ Central do Administrador</h1><p class="muted">O ADM tem controle total do aplicativo: usuários, campeonatos, aparência e auditoria.</p></div><div class="card"><div class="grid"><div><span class="muted">Pessoas cadastradas</span><div class="kpi" id="adminUsers">0</div></div><div><span class="muted">Pessoas que entraram</span><div class="kpi" id="adminUniqueVisits">0</div></div><div><span class="muted">Total de acessos</span><div class="kpi" id="adminTotalVisits">0</div></div></div></div><div class="card"><div class="split"><div><h3>📨 Caixa de mensagens e solicitações</h3><p class="muted">Aqui aparecem as mensagens privadas enviadas pelos usuários e as solicitações de novos campeonatos.</p></div><span class="badge" id="adminInboxCount">0</span></div><div class="grid2" id="adminInbox"></div></div><div class="card"><h3>👥 Usuários e permissões</h3><p class="muted">Promova, rebaixe ou remova contas. O sistema sempre mantém pelo menos um ADM.</p><div class="card" id="champRequests" style="margin:12px 0"></div><div class="tablewrap"><table><thead><tr><th>E-mail</th><th>Função</th><th>Permissão para criar campeonatos</th><th>Entradas</th><th>Última entrada</th><th>Cadastro</th><th>Ações</th></tr></thead><tbody id="usersTable"></tbody></table></div></div><div class="card" id="apMusicAdminMount"><h3>🎵 Música oficial do ANALISTA PRO</h3><div id="apMusicAdminUi">Carregando reprodutor...</div></div><div class="card"><h3>🎨 Personalização do aplicativo</h3><div class="field"><label>Nome do app<input id="adminAppName" placeholder="ANALISTA PRO"/></label><label>Cor principal<input id="adminAccent" type="color" value="#ff9d1a"/></label><label>Texto da marca<input id="adminBrandText" placeholder="ANALISTA PRO"/></label><label>Modo<select id="adminTheme"><option value="dark">Escuro</option><option value="light">Claro</option></select></label></div><div class="actions"><button onclick="saveAdminAppearance()">💾 Aplicar personalização</button><button class="ghost" onclick="resetAdminAppearance()">Restaurar padrão</button></div></div><div class="card"><h3>🔐 Segurança e auditoria</h3><p class="muted">Ferramentas úteis para acompanhar o uso do aplicativo.</p><div class="actions"><button class="ghost" onclick="adminAudit()">📋 Ver auditoria</button></div><div class="msg hidden" id="adminOpsMsg"></div></div><div class="card"><h3>⚡ Atalhos de controle total</h3><div class="actions"><button onclick="go('config')">⚙️ Regras e pontuação</button><button onclick="go('lancamento')">📝 Lançar resultados</button><button onclick="go('equipes')">👥 Gerenciar equipes</button></div></div></section>
+</div></section><section class="page" id="admin"><div class="hero"><h1>🛡️ Central do Administrador</h1><p class="muted">O ADM tem controle total do aplicativo: usuários, campeonatos, aparência e auditoria.</p></div><div class="card"><div class="grid"><div><span class="muted">Pessoas cadastradas</span><div class="kpi" id="adminUsers">0</div></div><div><span class="muted">Pessoas que entraram</span><div class="kpi" id="adminUniqueVisits">0</div></div><div><span class="muted">Total de acessos</span><div class="kpi" id="adminTotalVisits">0</div></div></div></div><div class="card"><div class="split"><div><h3>📨 Caixa de mensagens e solicitações</h3><p class="muted">Aqui aparecem as mensagens privadas enviadas pelos usuários e as solicitações de novos campeonatos.</p></div><span class="badge" id="adminInboxCount">0</span></div><div class="grid2" id="adminInbox"></div></div><div class="card"><h3>👥 Usuários e permissões</h3><p class="muted">Promova, rebaixe ou remova contas. O sistema sempre mantém pelo menos um ADM.</p><div class="card" id="champRequests" style="margin:12px 0"></div><div class="tablewrap"><table><thead><tr><th>E-mail</th><th>Função</th><th>Permissão para criar campeonatos</th><th>Entradas</th><th>Última entrada</th><th>Cadastro</th><th>Ações</th></tr></thead><tbody id="usersTable"></tbody></table></div></div><div class="card" id="apMusicAdminMount"><h3>🎵 Música oficial do ANALISTA PRO</h3><div id="apMusicAdminUi">Carregando reprodutor...</div></div><div class="card"><h3>🎨 Personalização do aplicativo</h3><div class="field"><label>Nome do app<input id="adminAppName" placeholder="ANALISTA PRO"/></label><label>Cor principal<input id="adminAccent" type="color" value="#ff9d1a"/></label><label>Texto da marca<input id="adminBrandText" placeholder="ANALISTA PRO"/></label><label>Modo<select id="adminTheme"><option value="dark">Escuro</option><option value="light">Claro</option></select></label></div><div class="actions"><button onclick="saveAdminAppearance()">💾 Aplicar personalização</button><button class="ghost" onclick="resetAdminAppearance()">Restaurar padrão</button></div></div><div class="card"><h3>🔐 Segurança e auditoria</h3><p class="muted">Ferramentas úteis para acompanhar o uso do aplicativo.</p><div class="actions"><button class="ghost" onclick="adminAudit()">📋 Ver auditoria</button></div><button type="button" hidden id="conectarCentralADM">Testar conexão com a Central ADM</button><div class="msg hidden" id="adminOpsMsg"></div></div><div class="card"><h3>⚡ Atalhos de controle total</h3><div class="actions"><button onclick="go('config')">⚙️ Regras e pontuação</button><button onclick="go('lancamento')">📝 Lançar resultados</button><button onclick="go('equipes')">👥 Gerenciar equipes</button></div></div></section>
 </main><footer class="footer ap-footer">ANALISTA PRO • Free Fire competitivo <a class="ap-instagram-footer" href="https://www.instagram.com/analista.pro.ff?srtk=emZramkzZXNlZW1n" target="_blank" rel="noopener noreferrer" aria-label="Instagram oficial do Analista Pro"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="apIG" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#feda75"/><stop offset=".45" stop-color="#fa7e1e"/><stop offset=".7" stop-color="#d62976"/><stop offset="1" stop-color="#4f5bd5"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#apIG)"/><rect x="5.5" y="5.5" width="13" height="13" rx="4" fill="none" stroke="white" stroke-width="1.8"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="white" stroke-width="1.8"/><circle cx="17.2" cy="6.9" r="1.2" fill="white"/></svg><span>Instagram</span></a> <button type="button" class="apTermsFooterLink" onclick="window.apOpenLegalTerms()">📜 Termos de Uso</button><small class="ap-copyright" style="display:block;width:100%;margin-top:8px;opacity:.75">© 2026 ANALISTA PRO. Todos os direitos reservados.</small></footer></div>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" integrity="sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1" crossorigin="anonymous"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check-compat.js" integrity="sha384-Tsd7RAB2e2isM7pHHNFd4hZbrHBtszy6x4HCQqkLDM7PTHvRAjrMZKBOP2ntQDqc" crossorigin="anonymous"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" integrity="sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj" crossorigin="anonymous"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js" integrity="sha384-XgUhjZUY/4vSJ8bUS7DFmLGK73fbJgS+nlrQDEC5X3QBpGgO+597wN8Syegw3ONj" crossorigin="anonymous"></script><script>firebase.initializeApp({apiKey:"AIzaSyAoHlh4ZyyCwZXCz2yzYYjblnqzjR_yCPI",authDomain:"analista-ff.firebaseapp.com",projectId:"analista-ff",storageBucket:"analista-ff.firebasestorage.app",messagingSenderId:"1057472479988",appId:"1:1057472479988:web:39a86ce56880d3641554a1"});
 try{if(firebase.appCheck)firebase.appCheck().activate(new firebase.appCheck.ReCaptchaEnterpriseProvider('6Le9Hj0uAAAAAMFo_PCZXHSOnSh80oBg9GpTYmGi'),true)}catch(e){}
 window.apEhAdm=function(u){try{u=u||firebase.auth().currentUser}catch(e){u=null}return !!(u&&window.__apAdmUid&&u.uid===window.__apAdmUid)};
-window.__apOffline={persist:'iniciando'};try{firebase.firestore().enablePersistence({synchronizeTabs:true}).then(function(){window.__apOffline.persist='ativa'}).catch(function(e){window.__apOffline.persist=(e&&e.code)||'indisponível'})}catch(e){window.__apOffline.persist='indisponível'}</script><script>const APP_VERSION='12.20.0',APP_UPDATE_URL='./version.json' ;const KEY='analistaFF_pro_v1',SESSION='analistaFF_pro_session';let signup=false,current=null,isAdmin=false,rankMode='all';
+window.__apOffline={persist:'iniciando'};try{firebase.firestore().enablePersistence({synchronizeTabs:true}).then(function(){window.__apOffline.persist='ativa'}).catch(function(e){window.__apOffline.persist=(e&&e.code)||'indisponível'})}catch(e){window.__apOffline.persist='indisponível'}</script><script>const APP_VERSION='12.20.1',APP_UPDATE_URL='./version.json' ;const KEY='analistaFF_pro_v1',SESSION='analistaFF_pro_session';let signup=false,current=null,isAdmin=false,rankMode='all';
 let __remoteVersion=null;
 function versionParts(v){return String(v||'0').split('.').map(n=>parseInt(n,10)||0)}
 function versionIsNewer(remote,local){const a=versionParts(remote),b=versionParts(local);for(let i=0;i<Math.max(a.length,b.length);i++){if((a[i]||0)>(b[i]||0))return true;if((a[i]||0)<(b[i]||0))return false}return false}
@@ -294,7 +334,7 @@ const r=await fetch(APP_UPDATE_URL+'?t='+Date.now(),{cache:'no-store'});
 if(!r.ok) throw new Error('update check failed');
 const d=await r.json();
 if(!versionIsNewer(d.version||APP_VERSION,APP_VERSION)) { toast('Você já está atualizado.'); if(btn)btn.disabled=false; return; }
-location.replace('./?updated='+Date.now());
+const updatedURL=new URL(location.href);updatedURL.searchParams.set('updated',Date.now());location.replace(updatedURL.href);
 }catch(e){ toast('Atualização indisponível. Verifique sua conexão.'); if(btn)btn.disabled=false; }
 }
 document.addEventListener('DOMContentLoaded',()=>{
@@ -323,8 +363,8 @@ function hash(s){let h=2166136261;for(let c of s){h^=c.charCodeAt(0);h=Math.imul
 function recoverAccount(){const e=email($('email').value);if(!e)return authMsg('Informe seu e-mail.');firebase.auth().sendPasswordResetEmail(e).then(()=>authMsg('Enviamos um link de recuperação ao e-mail.')).catch(err=>authMsg(err.message));}
 $('recoverBtn').onclick=recoverAccount;
 $('modeBtn').onclick=()=>{signup=!signup;$('authTitle').textContent=signup?'Criar conta':'Entrar';$('authBtn').textContent=signup?'Cadastrar':'Entrar';$('modeBtn').textContent=signup?'Já tenho uma conta':'Criar conta';$('confirm').classList.toggle('hidden',!signup)};
-$('authBtn').onclick=async()=>{let e=email($('email').value),p=$('password').value;try{if(signup){if(!/^[^\s@]+@gmail\.com$/i.test(e))throw Error('Para novos cadastros, use um endereço @gmail.com.');if(p!==$('confirm').value)throw Error('As senhas não conferem.');const result=await firebase.auth().createUserWithEmailAndPassword(e,p);try{await result.user.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});authMsg('Conta criada! Enviamos um link de confirmação ao seu Gmail. Confirme antes de entrar.');}catch(sendErr){authMsg('Conta criada, mas não foi possível enviar a confirmação. Use o botão Reenviar confirmação.');}await firebase.auth().signOut();}else await firebase.auth().signInWithEmailAndPassword(e,p)}catch(err){authMsg(err.message)}};
-async function resendAccountVerification(){try{const u=firebase.auth().currentUser;if(u&&!u.emailVerified){await u.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação para '+u.email);return;}const e=email($('email').value),p=$('password').value;if(!e||!p)throw Error('Informe o Gmail e a senha para reenviar.');const r=await firebase.auth().signInWithEmailAndPassword(e,p);if(r.user.emailVerified){authMsg('Este e-mail já foi confirmado.');return;}await r.user.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação.');await firebase.auth().signOut();}catch(err){authMsg('Não foi possível reenviar: '+(window.APErro?APErro(err):err.message))}}
+$('authBtn').onclick=async()=>{let e=email($('email').value),p=$('password').value;try{if(signup){if(!/^[^\s@]+@gmail\.com$/i.test(e))throw Error('Para novos cadastros, use um endereço @gmail.com.');if(p!==$('confirm').value)throw Error('As senhas não conferem.');const result=await firebase.auth().createUserWithEmailAndPassword(e,p);try{await result.user.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});authMsg('Conta criada! Enviamos um link de confirmação ao seu Gmail. Confirme antes de entrar.');}catch(sendErr){authMsg('Conta criada, mas não foi possível enviar a confirmação. Use o botão Reenviar confirmação.');}await firebase.auth().signOut();}else await firebase.auth().signInWithEmailAndPassword(e,p)}catch(err){authMsg(err.message)}};
+async function resendAccountVerification(){try{const u=firebase.auth().currentUser;if(u&&!u.emailVerified){await u.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação para '+u.email);return;}const e=email($('email').value),p=$('password').value;if(!e||!p)throw Error('Informe o Gmail e a senha para reenviar.');const r=await firebase.auth().signInWithEmailAndPassword(e,p);if(r.user.emailVerified){authMsg('Este e-mail já foi confirmado.');return;}await r.user.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação.');await firebase.auth().signOut();}catch(err){authMsg('Não foi possível reenviar: '+(window.APErro?APErro(err):err.message))}}
 document.getElementById('resendVerificationBtn')?.addEventListener('click',resendAccountVerification);
 function authMsg(t){$('authMsg').textContent=t;$('authMsg').classList.remove('hidden')}
 $('logout').onclick=()=>firebase.auth().signOut();
@@ -590,7 +630,8 @@ await auth.signOut();return;
 }
 const adm=anonymousApk ? {exists:false,data:()=>null} : await db.collection('admins').doc(user.uid).get({source:'server'}).catch(e=>{ if(!navigator.onLine||['unavailable','deadline-exceeded'].includes(e&&e.code)){console.warn('Verificação ADM adiada (sem conexão):',e&&e.code);return {exists:false,data:()=>null}}throw e});
 if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid)return;
-const allowedAdmin=adm.exists===true;
+const policy=adm.data()||{};
+const allowedAdmin=adm.exists===true && policy.active!==false && policy.ative!==false && policy.blocked!==true && policy.disabled!==true;
 window.__apAdmUid=allowedAdmin?user.uid:null;try{document.dispatchEvent(new Event('ap-adm'))}catch(e){}
 activeUid=user.uid;isAdmin=allowedAdmin;
 current={uid:user.uid,email:user.email||(anonymousApk?'Visitante APK · '+user.uid.slice(0,8):''),anonymous:anonymousApk,role:allowedAdmin?'admin':'user',canCreateChampionship:allowedAdmin,champCreateCredits:allowedAdmin?999:0,trialStartedAt:Date.now(),loginCount:1,lastLogin:Date.now()};
@@ -603,6 +644,7 @@ else await profile.update({lastLoginAt:now});
 if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid)return;
 try{
 const saved=await db.collection('appStates').doc(user.uid).get();
+if(epoch!==authEpoch || auth.currentUser?.uid!==user.uid)return;
 if(saved.exists){
 const data=JSON.parse(saved.data().data||'{}');data.users=[];
 remote=true;localStorage.setItem(KEY,JSON.stringify(data));remote=false;
@@ -1145,7 +1187,7 @@ const usedTeams=new Set(s.results.filter(x=>x.round===round).map(x=>x.teamId)), 
 for(const r of ocrRows){let name=String(r.teamName||'').trim();let team=s.teams.find(t=>t.id===r.teamId)||s.teams.find(t=>String(t.name||'').toLowerCase()===name.toLowerCase()||String(t.tag||'').toLowerCase()===name.toLowerCase());if(!team||usedTeams.has(team.id))continue;let place=Math.max(1,Math.round(Number(r.place)||1)),kills=Math.max(0,Math.round(Number(r.kills)||0));if(usedPlaces.has(place))continue;let p=placement(place),kp=Number(s.config.killPoint??1),bb=place===1?Number(s.config.booyahBonus||0):0;let pstats=ocrPlayerRows.filter(q=>q.teamId===team.id).map(q=>({name:q.name,kills:q.kills}));s.results.push({id:uid(),round,teamId:team.id,place,kills,placePts:p,total:p+kills*kp+bb,createdBy:current.uid,createdAt:Date.now(),killPoints:kp,booyahBonus:bb,source:'photo',playerStats:pstats});usedTeams.add(team.id);usedPlaces.add(place);added++}
 save(s);closeModal();renderAll();toast(`${added} resultados importados da foto.`);
 }</script>
-<script>function gerarLinkConvite(){const base=location.href.split('#')[0];return base+(base.includes('?')?'&':'?')+'cadastro=1'}
+<script>function gerarLinkConvite(){return APLinks.url('cadastro','1')}
 function abrirCadastroPorConvite(){signup=true;$('authTitle').textContent='Criar conta';$('authBtn').textContent='Cadastrar';$('modeBtn').textContent='Já tenho uma conta';$('confirm').classList.remove('hidden');$('authMsg').classList.add('hidden')}
 async function compartilharLinkApp(){const url=gerarLinkConvite(),title='Analista FF — Convite',text='Abra este link para criar sua conta no Analista FF:';try{if(navigator.share){await navigator.share({title,text,url});toast('Convite compartilhado.');return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(url);toast('Link de convite copiado.');}catch(e){prompt('Copie o link de convite:',url)}}
 function prepararConvite(){try{const q=new URLSearchParams(location.search);if(q.get('cadastro')==='1')setTimeout(abrirCadastroPorConvite,0)}catch(e){}}</script>
@@ -1282,10 +1324,6 @@ if(++tries<20)setTimeout(wait,500);
 }
 });
 $id('adminNav').addEventListener('click',()=>setTimeout(()=>{if(adm()){watchAdmin();refresh()}},150));
-})();</script><script id="ff-firestore-rules-v5">(()=>{
-const rules="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    function logged() { return request.auth != null; }\n    function mine(uid) { return logged() && request.auth.uid == uid; }\n    // ADM principal: UID da conta Firebase Auth, nao email digitado no navegador.\n    function adm() { return logged() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }\n    match /admins/{uid} {\n      allow get: if mine(uid) || adm();\n      allow list, write: if false;\n    }\n    match /users/{uid} {\n      allow get: if mine(uid) || adm();\n      allow list: if adm();\n      allow create: if mine(uid) && request.resource.data.email == request.auth.token.email\n        && request.resource.data.keys().hasOnly(['email','name','createdAt','lastLoginAt']);\n      allow update: if adm() || (mine(uid) && (\n        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])\n        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['champCredits'])\n          && resource.data.get('champCredits', 0) is int\n          && resource.data.get('champCredits', 0) > 0\n          && request.resource.data.champCredits == resource.data.champCredits - 1)\n      ));\n      allow delete: if false;\n    }\n    match /visits/{id} {\n      allow create: if logged() && request.resource.data.uid == request.auth.uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.keys().hasOnly(['uid','email','at']);\n      allow get, list: if adm();\n      allow update, delete: if false;\n    }\n    match /admMessages/{id} {\n      allow create: if logged() && request.resource.data.uid == request.auth.uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.text is string\n        && request.resource.data.text.size() > 0\n        && request.resource.data.text.size() <= 3000\n        && request.resource.data.read == false\n        && request.resource.data.keys().hasOnly(['uid','email','text','read','createdAt']);\n      allow get, list: if adm();\n      allow update: if adm() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read','reply','repliedAt']);\n      allow delete: if false;\n    }\n    match /champRequests/{uid} {\n      allow get: if mine(uid) || adm();\n      allow list: if adm();\n      allow create: if mine(uid) && request.resource.data.uid == uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.status == 'pending'\n        && request.resource.data.keys().hasOnly(['uid','email','status','createdAt']);\n      allow update: if adm() || (mine(uid)\n        && resource.data.status != 'pending'\n        && request.resource.data.uid == resource.data.uid\n        && request.resource.data.email == resource.data.email\n        && request.resource.data.status == 'pending'\n        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','createdAt','reviewedAt','reviewedBy']));\n      allow delete: if false;\n    }\n    match /appStates/{uid} {\n      allow read, create, update: if mine(uid);\n      allow delete: if false;\n    }\n  }\n}\n";
-const insert=()=>{const target=document.getElementById('proCentral');if(!target||document.getElementById('ffRulesPanel'))return;const d=document.createElement('div');d.id='ffRulesPanel';d.innerHTML='<b>🔐 Regras do Firestore — instalação necessária</b><p>O HTML não pode publicar regras de segurança sozinho. Se aparecer permission-denied, copie e publique as regras no Firebase Console → Firestore Database → Regras.</p><button type="button" id="ffCopyRules">📋 Copiar regras</button><details><summary>Ver código das regras</summary><textarea readonly id="ffRulesText"></textarea></details>';target.appendChild(d);d.querySelector('textarea').value=rules;d.querySelector('#ffCopyRules').onclick=async()=>{try{await navigator.clipboard.writeText(rules);(window.APUI?APUI.avisar:alert)('Regras copiadas! Cole e publique no Firebase Console.')}catch(e){d.querySelector('details').open=true;d.querySelector('textarea').select();(window.APUI?APUI.avisar:alert)('Selecione e copie o código exibido.')}};};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',insert);else insert();
 })();</script>
 
 <script id="install-v9">(function(){
@@ -1294,7 +1332,7 @@ const installButton=document.getElementById('installV9Button');
 const shareButton=document.getElementById('shareV9Button');
 const info=document.getElementById('installV9Info');
 let deferredPrompt=null;
-const site='https://oanalistapro.github.io/ANALISTA-PRO.github.io/';
+const site='https://elonext-tech.github.io/ANALISTA-PRO.github.io/';
 const installed=()=>window.matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
 function message(s){info.textContent=s;}
 function instructions(){
@@ -1362,7 +1400,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();</script>
 <script id="ap-download-direto-v13">(function(){
 'use strict';
-const APK='https://github.com/oanalistapro/ANALISTA-PRO.github.io/releases/download/analista-pro-android/ANALISTA-PRO.apk';
+const APK='https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest/download/ANALISTA-PRO.apk';
 function preparar(){
 const btn=document.getElementById('downloadApkBtn');
 const info=document.getElementById('downloadApkInfo');
@@ -1844,7 +1882,7 @@ let imageCache={};let draftLogo='',draftPlayers=Array.from({length:8},()=>({name
 const AP_PC_EMPTY=JSON.parse(JSON.stringify(state));let apPcAccountUid=uid();
 function apPcSwitchAccount(){const next=uid();if(next===apPcAccountUid)return false;apPcAccountUid=next;state=JSON.parse(JSON.stringify(AP_PC_EMPTY));try{const saved=next&&JSON.parse(localStorage.getItem(userKey())||'null');if(saved&&Array.isArray(saved.teams)&&Array.isArray(saved.matches))state={...state,...saved}}catch(e){console.warn('Conta Ponto Corrido:',e)}draftLogo='';draftPlayers=Array.from({length:8},()=>({name:'',photo:'',banner:''}));imageCache={};tab='inicio';if(root&&!root.hidden)root.hidden=true;return true}
 const clone=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o));
-const PC_MODE_FIELDS=['name','banner','posterBackground','start','end','teams','matches','manualTotals','manualPlayerKills','manualDays','scores','killPoint','themeColor','schedule','seasons','activeSeasonId','mvps'];
+const PC_MODE_FIELDS=['name','banner','posterBackground','start','end','teams','matches','manualTotals','manualPlayerKills','manualDays','scores','killPoint','themeColor','theme','schedule','seasons','activeSeasonId','mvps'];
 const PC_MODE_DEFAULT=()=>({name:'Novo modo',banner:'',posterBackground:'',start:'',end:'',teams:[],matches:[],manualTotals:{},manualPlayerKills:{},manualDays:[],scores:[12,9,8,7,6,5,4,3,2,1,0,0],killPoint:1,themeColor:'#d9a742',schedule:'',seasons:[],activeSeasonId:'',mvps:[]});
 function pcModesInit(){if(!state.manualPlayerKills||typeof state.manualPlayerKills!=='object')state.manualPlayerKills={};if(!Array.isArray(state.manualDays))state.manualDays=[];if(!state.modeData||typeof state.modeData!=='object')state.modeData={};if(!Array.isArray(state.customModes))state.customModes=[];for(const m of [{id:'intensivo',name:'Intensivo'},{id:'liga',name:'Modo Liga'}])if(!state.customModes.some(x=>x.id===m.id))state.customModes.unshift(m);if(!state.activeMode)state.activeMode='normal'}
 function apMvpRecords(){return Array.isArray(state.mvps)?state.mvps:[]}
@@ -1942,8 +1980,8 @@ try{
 const publicRef=db().collection('publicChampionships').doc('pc-'+u);
 const published=await publicRef.get();
 if(published.exists && published.data()?.published===true){
-const payload=pcCleanFirestore(clone(state));
-payload.publicModes=pcCleanFirestore(pcPublicModes());
+const payload=pcCleanFirestore(APLinks.table({...state,publicModes:pcPublicModes()}));
+if(published.data().theme)payload.theme=APLinks.table({theme:published.data().theme}).theme;
 payload.ownerUid=u;payload.published=true;
 payload.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
 if(new Blob([JSON.stringify({...payload,updatedAt:null})]).size>850000)
@@ -2081,7 +2119,7 @@ const ok=await persist('MVP do dia atualizado');render();notice(ok?'MVP salvo! P
 const modeButton=e.target.closest('[data-mode]');if(modeButton&&root?.contains(modeButton)){pcSwitchMode(modeButton.dataset.mode);return}const btn=e.target.closest('[data-act],[data-tab]');if(!btn||!root?.contains(btn))return; if(btn.dataset.act==='dayall'||btn.dataset.act==='daynone'){const checked=btn.dataset.act==='dayall';root.querySelectorAll('[data-day-active]').forEach(x=>{x.checked=checked;x.closest('[data-day-card]')?.classList.toggle('apPcDaySelected',checked)});return;}
 if(btn.dataset.act==='addmode'){pcModesInit();const name=(root.querySelector('#apPcNewModeName')?.value||'').trim();if(name.length<2)return notice('Digite o nome da modalidade (mínimo 2 letras).');if(state.customModes.length>=15)return notice('Limite de 15 modalidades adicionais.');if(state.customModes.some(m=>m.name.toLowerCase()===name.toLowerCase()))return notice('Essa modalidade já existe.');const mode='custom_'+id();state.customModes.push({id:mode,name});state.modeData[mode]=PC_MODE_DEFAULT();pcSwitchMode(mode);return}if(btn.dataset.tab){if(btn.dataset.tab!=='dias')delete state.editingManualDay;tab=btn.dataset.tab;render();return}const a=btn.dataset.act;
 if(a==='close'){close();return}
-if(a==='copylink'){if(!uid())return notice('Entre na conta para obter seu link fixo.');const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('camp','pc-'+uid());url.searchParams.set('owner',uid());try{await navigator.clipboard.writeText(url.toString());notice('Link copiado: '+url.toString())}catch(err){notice('Seu link: '+url.toString())}return}
+if(a==='copylink'){if(!uid())return notice('Entre na conta para obter seu link fixo.');const url=new URL(location.href);url.search='';url.hash='';url.searchParams.set('camp','pc-'+uid());try{await navigator.clipboard.writeText(url.toString());notice('Link copiado: '+url.toString())}catch(err){notice('Seu link: '+url.toString())}return}
 if(a==='pcCreateSeason'){
 const name=root.querySelector('#pcSeasonName')?.value.trim(),start=root.querySelector('#pcSeasonStart')?.value,end=root.querySelector('#pcSeasonEnd')?.value;
 if(!name||!start||!end||end<start)return notice('Informe nome, data inicial e data final válidas.');
@@ -2147,7 +2185,7 @@ if(btn.isConnected){btn.dataset.busy='0';btn.disabled=false;btn.textContent=oldL
 if(a==='publish'){
 if(!uid()||!db())return notice('Para gerar link público, publique o index no GitHub e entre com sua conta Firebase.');
 try{if(!(await persist('campeonato publicado')))return;const code='pc-'+uid();state.id=code;saveLocal();
-const publicData=pcCleanFirestore(clone(state));publicData.publicModes=pcCleanFirestore(pcPublicModes());publicData.ownerUid=uid();publicData.published=true;publicData.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
+const publicData=pcCleanFirestore(APLinks.table({...state,publicModes:pcPublicModes()}));publicData.ownerUid=uid();publicData.published=true;publicData.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
 const dataSize=new Blob([JSON.stringify({...publicData,updatedAt:null})]).size;
 if(dataSize>850000)return notice('Muitas fotos no campeonato. Reduza as imagens antes de publicar (limite de segurança: 850 KB).');
 await db().collection('publicChampionships').doc(code).set(publicData);
@@ -2523,12 +2561,12 @@ day.addEventListener('change',paint);
 seasonDay.addEventListener('change',paint);
 paint();
 }
-document.getElementById('ppShareButton').onclick=async()=>{const url=location.href;if(location.protocol==='file:'){(window.APUI?APUI.avisar:alert)('Esta é uma demonstração local. Publique no GitHub Pages para compartilhar um link público.');return}if(navigator.share){try{await navigator.share({title:document.title,url});return}catch(ex){if(ex.name==='AbortError')return}}try{await navigator.clipboard.writeText(url);(window.APUI?APUI.avisar:alert)('Link copiado!')}catch(ex){prompt('Copie o link:',url)}};
+document.getElementById('ppShareButton').onclick=async()=>{const url=APLinks.url('camp',new URLSearchParams(location.search).get('camp'));if(location.protocol==='file:'){(window.APUI?APUI.avisar:alert)('Esta é uma demonstração local. Publique no GitHub Pages para compartilhar um link público.');return}if(navigator.share){try{await navigator.share({title:document.title,url});return}catch(ex){if(ex.name==='AbortError')return}}try{await navigator.clipboard.writeText(url);(window.APUI?APUI.avisar:alert)('Link copiado!')}catch(ex){prompt('Copie o link:',url)}};
 }
 async function openPublicChampionship(){
-const rawCode=new URLSearchParams(location.search).get('camp');if(!rawCode)return;
+const rawCode=new URLSearchParams(location.search).get('camp');if(rawCode===null)return;
 const shortCode=/^[a-z2-9]{8}$/.test(rawCode);
-const longMatch=/^(pc-[A-Za-z0-9_-]{4,128})(?:__([A-Za-z0-9_-]{1,40}))?$/.exec(rawCode);
+const longMatch=APLinks.parse(rawCode);
 if(!shortCode&&!longMatch){document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Link inválido</h2><p>Confira o endereço da tabela pública.</p></main>';return}
 const code=longMatch?longMatch[1]:rawCode;
 const forcedMode=longMatch?(longMatch[2]||''):'';
@@ -2542,23 +2580,24 @@ const restore=k=>{if(!k)return;const g=id=>document.getElementById(id);const set
 if(k.season)g('ppTabSeason')?.click();set('ppPeriodSeason',k.ps);set('ppPeriodDay',k.pd);set('ppSeasonDay',k.sd);set('ppPodiumLimit',k.pl);requestAnimationFrame(()=>scrollTo(0,k.y))};
 let lastJson='',shown=false,savedAt=0;
 const paint=pub=>{const k=shown?keepState():null;window.__apPcPublicSource=pub;renderPublicPremium(view(pub));document.head.append(css);shown=true;if(forcedMode){const picker=document.getElementById('ppModePicker');if(picker&&[...picker.options].some(o=>o.value===forcedMode))picker.value=forcedMode}restore(k)};
-try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.data&&c.data.published===true){lastJson=JSON.stringify(c.data);savedAt=c.savedAt||0;paint(c.data);badge('Atualizando… exibindo a versão salva em '+fmt(savedAt))}}catch(e){}
+if(!navigator.onLine)try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.data&&c.data.published===true){lastJson=JSON.stringify(c.data);savedAt=c.savedAt||0;paint(c.data);badge('Atualizando… exibindo a versão salva em '+fmt(savedAt))}}catch(e){}
 if(!shown){document.body.innerHTML='<main id="apPubLoading" class="apx-load-wrap">'+(window.APXLoader?APXLoader.html('Carregando tabela…'):'<div><i></i>Carregando tabela…</div>')+'</main>';document.head.append(css)}
+const revoke=()=>{try{localStorage.removeItem(CK)}catch(e){}delete window.__apPcPublicSource;shown=false;lastJson=''};
 const fail=msg=>{if(!shown)addEventListener('online',()=>location.reload(),{once:true});if(shown){badge('Sem conexão: exibindo a versão salva em '+fmt(savedAt)+'.','warn')}else{document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Campeonato indisponível</h2><p>'+String(msg).replace(/[<>]/g,'')+'</p><button type="button" onclick="location.reload()" style="padding:12px 18px;border-radius:12px;border:0;background:#45d1ff;color:#04121c;font-weight:800">Tentar novamente</button></main>'}};
 let retries=0;while(!db()&&retries++<40)await new Promise(r=>setTimeout(r,250));
 if(!db())return fail('Firebase indisponível. Verifique a conexão.');
 if(!navigator.onLine&&shown)badge('Sem conexão: exibindo a versão salva em '+fmt(savedAt)+'.','warn');
 let first=true;
-db().collection(shortCode?'campPub':'publicChampionships').doc(code).onSnapshot(s=>{
+db().collection(shortCode?'campPub':'publicChampionships').doc(code).onSnapshot({includeMetadataChanges:true},s=>{
 // O primeiro snapshot pode vir do cache local. Não apague a tabela/cache antes de confirmar no servidor.
-if((!s.exists||s.data().published!==true)&&s.metadata&&s.metadata.fromCache){if(!shown)badge('Verificando publicação no servidor…');return}
-if(!s.exists||s.data().published!==true){try{localStorage.removeItem(CK)}catch(e){}document.getElementById('apPubSync')?.remove();document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Campeonato indisponível</h2><p>Campeonato não encontrado ou não publicado.</p></main>';shown=false;lastJson='';return}
+if(s.metadata?.fromCache||s.metadata?.hasPendingWrites){if(!navigator.onLine)return fail('Sem internet. Reconecte para verificar a publicação.');badge('Verificando publicação no servidor…');return}
+if(!s.exists||s.data().published!==true){revoke();document.getElementById('apPubSync')?.remove();document.body.innerHTML='<main style="padding:35px;background:#081524;color:#fff;min-height:100vh;font:16px system-ui"><h2>Campeonato indisponível</h2><p>Campeonato não encontrado ou não publicado.</p></main>';shown=false;lastJson='';return}
 const fresh=s.data();let json='';try{json=JSON.stringify(fresh)}catch(e){}
 if(!json||json!==lastJson){lastJson=json;paint(fresh);try{savedAt=Date.now();if(json.length<1800000)localStorage.setItem(CK,JSON.stringify({savedAt,data:fresh}))}catch(e){ }}
 if(document.getElementById('apPubSync'))badge('✓ Tabela atualizada','ok');
 if(first){first=false;
 try{const visitCode=shortCode?rawCode:code;const visitKey='ap_visit_'+visitCode;if(!sessionStorage.getItem(visitKey)){sessionStorage.setItem(visitKey,'1');db().collection('publicVisits').add({championshipId:visitCode,ownerUid:fresh.ownerUid||'',createdAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(err=>{sessionStorage.removeItem(visitKey);console.warn('Contador de visitas indisponível; confira regras do Firestore',err)})}}catch(err){console.warn('Contador de visitas indisponível',err)}}
-},err=>{console.warn('Atualização pública:',err);fail(err.code==='permission-denied'?'Sem permissão para ler este campeonato.':(err.message||'Falha de conexão.'))});
+},err=>{const denied=/permission-denied|unauthenticated/.test(err.code);if(denied)revoke();fail(denied?'Sem permissão para ler este campeonato.':'Falha de conexão.')});
 }
 if(new URLSearchParams(location.search).has('camp')){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',openPublicChampionship);else openPublicChampionship()}
 function mount(){
@@ -3165,7 +3204,7 @@ if(auth.currentUser&&!auth.currentUser.isAnonymous)return say('Você já está c
 if(auth.currentUser?.isAnonymous)return say('Você está numa conta de visitante. Para não perder o ID e seus benefícios, use Proteger conta → Vincular e-mail e senha antes de trocar de conta.');
 try{
 say('Aguarde...');
-if(signup){const result=await auth.createUserWithEmailAndPassword(email,pass);try{await result.user.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});say('Conta criada! Verificação solicitada para '+email+'. Confira sua caixa de entrada e Spam. Seu ID: '+result.user.uid);}catch(err){say('Conta criada, mas o envio de verificação falhou: '+(err.message||err.code)+'. Use Reenviar verificação. ID: '+result.user.uid);}}
+if(signup){const result=await auth.createUserWithEmailAndPassword(email,pass);try{await result.user.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});say('Conta criada! Verificação solicitada para '+email+'. Confira sua caixa de entrada e Spam. Seu ID: '+result.user.uid);}catch(err){say('Conta criada, mas o envio de verificação falhou: '+(err.message||err.code)+'. Use Reenviar verificação. ID: '+result.user.uid);}}
 else{const result=await auth.signInWithEmailAndPassword(email,pass);say('Login realizado. ID da sua conta: '+result.user.uid+'. Seus benefícios são os que já pertencem a este ID.');}
 }catch(err){say('Não foi possível continuar: '+(err.message||err.code));}
 };
@@ -3363,7 +3402,7 @@ if(!snap.exists()){
 throw Error("Documento ADM nao encontrado.");
 }
 const dados=snap.data();
-if(dados.active!==true && dados.ative!==true){
+if((dados.active!==true && dados.ative!==true)||dados.active===false||dados.ative===false||dados.blocked===true||dados.disabled===true||!window.apEhAdm()||auth.currentUser?.uid!==user.uid){
 throw Error("ADM nao autorizado.");
 }
 await addDoc(
@@ -3381,6 +3420,7 @@ if(btn)btn.textContent="✓ Central conectada";
 (window.APUI?APUI.avisar:alert)("Teste enviado para a Central ADM!");
 }
 if(btn)btn.addEventListener("click",async()=>{
+if(!window.apEhAdm())return;
 btn.disabled=true;
 btn.textContent="Conectando...";
 try{
@@ -3407,8 +3447,7 @@ throw e;
 }
 await enviar(user);
 }catch(e){
-console.error(e);
-(window.APUI?APUI.avisar:alert)("Erro: "+(window.APErro?APErro(e):(e.code||e.message)));
+(window.APUI?APUI.avisar:alert)("Não foi possível confirmar o acesso à Central ADM.");
 btn.textContent="🔗 Conectar Central ADM";
 }finally{
 btn.disabled=false;
@@ -3416,13 +3455,28 @@ btn.disabled=false;
 });
 getRedirectResult(auth)
 .then(async result=>{
-if(result?.user)await enviar(result.user);
+if(result?.user&&window.apEhAdm())await enviar(result.user);
 })
 .catch(e=>{
-console.error("Retorno Google:",e);
+console.warn("Central ADM: retorno não confirmado.");
 });
 }
-const __centralVer=()=>{try{if(window.apEhAdm&&window.apEhAdm())__centralCarrega()}catch(e){}};
+const __centralVer=async()=>{
+ const btn=document.getElementById("conectarCentralADM");
+ if(!btn)return;
+ btn.hidden=true;
+ if(!window.apEhAdm?.())return;
+ try{
+   await __centralCarrega();
+   btn.hidden=!window.apEhAdm();
+ }catch{
+   __centralOk=false;
+   if(!window.apEhAdm())return;
+   btn.textContent="Central indisponível · Tentar novamente";
+   btn.hidden=false;
+   btn.onclick=()=>{btn.onclick=null;btn.textContent="Testar conexão com a Central ADM";__centralVer()};
+ }
+};
 document.addEventListener("ap-adm",__centralVer);__centralVer();</script>
 
 <style id="ap-css-53">#ffChatNameModal{position:fixed;inset:0;z-index:100000;background:#0009;display:none;align-items:center;justify-content:center}#ffChatNameCard{width:min(360px,90vw);background:#111;color:#fff;border:1px solid #8b20ff;border-radius:14px;padding:18px;font-family:Arial}#ffChatNameInput{width:100%;box-sizing:border-box;padding:11px;margin:10px 0;background:#080808;color:#fff;border:1px solid #555;border-radius:8px}#ffChatNameSave{border:0;border-radius:8px;padding:10px 16px;background:#8b20ff;color:#fff;font-weight:700}
@@ -4468,7 +4522,7 @@ pagina('<p class="apx-marca">ANALISTA PRO · PERFIL DO JOGADOR</p>'+foto+'<h1>'+
 (Array.isArray(j.serie)&&j.serie.length>1?'<div class="apx-card"><h3>📈 Abates por queda</h3><div class="apd-chartbox" id="ap-pub-chart"></div></div>':'')+
 '<p style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button type="button" class="apx-prim" id="ap-pub-share">📤 Compartilhar</button><button type="button" id="ap-pub-arte">📸 Gerar arte</button></p>');
 if(window.APDash&&document.getElementById('ap-pub-chart'))APDash.lineChart(document.getElementById('ap-pub-chart'),{cur:j.serie,labels:j.serie.map(function(_,i){return i+1}),prev:[]},'abates');
-document.getElementById('ap-pub-share').onclick=function(){var u=location.href;if(navigator.share)navigator.share({title:j.nome+' · ANALISTA PRO',url:u}).catch(function(){});else copiar(u)};
+document.getElementById('ap-pub-share').onclick=function(){var u=APLinks.url('jogador',id);if(navigator.share)navigator.share({title:j.nome+' · ANALISTA PRO',url:u}).catch(function(){});else copiar(u)};
 document.getElementById('ap-pub-arte').onclick=function(){arteJogador(j)};
 }).catch(function(e){if(redeFalhou(e))return semRede(de);pagina('<p class="apx-marca">ANALISTA PRO</p><h1>Perfil indisponível</h1><p class="apx-sub">'+esc(/permission/.test(e&&e.code)?'Os perfis públicos ainda não foram ativados.':'Não foi possível abrir o perfil.')+'</p>')})},de)}
 function arteJogador(j){var cv=window.APXCanvas;if(!cv)return;var W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;var g=c.getContext('2d');
@@ -4641,7 +4695,7 @@ function seletorAlvo(){var aj=ajudas();if(!aj.length)return '';return '<div clas
 function convidar(){var tok=X.rid(12),id=meuPc(),u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('ajudante',id+'__'+tok);var l=u.toString();
 X.db().collection('pcCheckinPriv').doc(id).set({convite:tok},{merge:true}).then(function(){APUI.modal({titulo:'🤝 Convidar ajudante',html:'<p>Mande este link só para quem vai te ajudar. A pessoa abre, entra na conta dela e passa a ver o check-in, chamar os times no WhatsApp, advertir e aprovar inscrições. As tabelas e os resultados continuam só com você.</p><div class="apx-link"><input readonly value="'+esc(l)+'" aria-label="Link de convite"></div><p><small>Ao gerar um link novo, o anterior para de funcionar. Quem já entrou continua até você remover em ⋯ › Ajudantes.</small></p>',botoes:[{texto:'Fechar',tipo:'normal'},{texto:'Copiar link',tipo:'primario',acao:function(){copiar(l)}}]})}).catch(function(e){X.T(erroFb(e),'erro')})}
 function verAjudantes(){var fs=X.db(),id=meuPc();fs.collection('pcAjudantes').where('pc','==',id).get().then(function(sn){var l=[];sn.forEach(function(d){var x=d.data();if(x.pc===id)l.push({id:d.id,n:x.nome||x.email||'Ajudante'})});
-X.sheet('Ajudantes ('+l.length+')',l.map(function(a){return{t:'🗑️ Remover '+a.n,cls:'danger',fn:function(){fs.collection('pcAjudantes').doc(a.id).delete().then(function(){X.T('Ajudante removido.','sucesso')}).catch(function(e){X.T(erroFb(e),'erro')})}}}).concat([{t:'➕ Convidar ajudante',fn:convidar}]))}).catch(function(e){X.T(erroFb(e),'erro')})}
+X.sheet('Ajudantes ('+l.length+')',l.map(function(a){return{t:'🗑️ Remover '+a.n,cls:'danger',fn:function(){APLinks.revokeHelper(fs,id,a.id).then(function(){X.T('Ajudante removido e convite anterior invalidado.','sucesso')}).catch(function(e){X.T(erroFb(e),'erro')})}}}).concat([{t:'➕ Convidar ajudante',fn:convidar}]))}).catch(function(e){X.T(erroFb(e),'erro')})}
 function pedirGoogle(){if(!window.APUI)return;APUI.modal({titulo:'🤝 Convite de ajudante',html:'<p>Para ajudar neste X-Treino, entre com a <b>sua conta Google</b>, igual ao login do app. Só precisa fazer isso uma vez: depois o app lembra e você troca entre <b>Minha conta</b> e <b>Ajudante</b> no topo.</p><p style="font-size:12.5px;opacity:.8">Por segurança, convite de ajudante não funciona sem login Google.</p>',botoes:[{texto:'Agora não',tipo:'normal'},{texto:'Entrar com Google',tipo:'primario',acao:function(){var go=function(){var b=document.getElementById('googleSignInBtn');if(b){b.click();return}setTimeout(go,300)};var u=X.user();if(u&&(u.isAnonymous||!(u.providerData||[]).some(function(p){return p.providerId==='google.com'}))){firebase.auth().signOut().then(function(){setTimeout(go,600)})}else go()}}]})}
 function aceitarConvite(par){var u=X.user(),fs=X.db();var pr=String(par).split('__'),pc=pr[0],tok=pr[1];if(!/^pc-[\w-]+$/.test(pc)||!tok)return;
 if(!u||u.isAnonymous||!(u.providerData||[]).some(function(p){return p&&p.providerId==='google.com'})){try{localStorage.setItem('apx_convite_pend',JSON.stringify({par:par,t:Date.now()}))}catch(e){}return pedirGoogle()}try{localStorage.removeItem('apx_convite_pend')}catch(e){}if('pc-'+u.uid===pc)return X.T('Esse convite é do seu próprio X-Treino.','aviso');
@@ -4651,11 +4705,22 @@ try{var q=new URL(location.href);q.searchParams.delete('ajudante');history.repla
 .catch(function(e){X.T(/permission/.test(e&&e.code)?'Convite inválido ou já usado. Peça um link novo ao organizador.':erroFb(e),'erro')})}
 function textoLista(){var ts=times(),cc=ciclo(ev),c=cc?cc.data:'';return '✅ *Check-in — '+(ev?ev.treino:'X-Treino')+'* ('+(cc?dataBR(cc.data)+' às '+cc.hora+' · confirme até '+cc.fecha:'')+')\n\n'+ts.map(function(t){var x=conf[t.id];x=x&&x.ciclo===c?x:null;return (susp(t.id)?'❌ ':x&&x.status!=='fora'?'✅ ':'⏳ ')+t.name+(x&&x.status!=='fora'&&x.jogadores?': '+x.jogadores.join(', '):'')}).join('\n')+'\n\nConfirme pelo link: '+linkPc(pcId())}
 function textoCodigos(){return '🔑 *Códigos do check-in* (mande para cada time só o código dele)\n'+linkPc(pcId())+'\n\n'+times().map(function(t){return t.name+': *'+(priv.codes[t.id]||'—')+'*'}).join('\n')}
-function garantirHash(id,fs){try{var kh='apx_hok_'+id,feitos=X.J(X.lsGet(kh),{})||{};Object.keys(priv.codes||{}).forEach(function(tid){var c=priv.codes[tid];if(!c||feitos[tid]===c)return;fs.collection('pcCheckinCodes').doc(id+'__'+tid+'__'+APXHash.hcod(id,tid,c)).set({pc:id}).then(function(){feitos[tid]=c;X.lsSet(kh,JSON.stringify(feitos))}).catch(function(){feitos[tid]=c;X.lsSet(kh,JSON.stringify(feitos))})})}catch(e){}}
-function garantirCodigos(){var id=baseId(),fs=X.db(),falta=times().filter(function(t){return !priv.codes[t.id]});if(fs)garantirHash(id,fs);if(!falta.length)return Promise.resolve();
-var b=fs.batch();falta.forEach(function(t){var c=codigo();priv.codes[t.id]=c;b.set(fs.collection('pcCheckinCodes').doc(id+'__'+t.id+'__'+APXHash.hcod(id,t.id,c)),{pc:id})});
-b.set(fs.collection('pcCheckinPriv').doc(id),{codes:priv.codes},{merge:true});X.lsSet('ap_pcck_codes_'+id,JSON.stringify(priv.codes));
-return b.commit()}
+function garantirHash(id,fs){
+var kh='apx_hok_v2_'+id,feitos=X.J(X.lsGet(kh),{})||{};
+return Promise.all(Object.entries(priv.codes||{}).map(async function([tid,c]){
+if(!c)return;
+var hash=APXHash.hcod(id,tid,c);
+if(feitos[tid]===hash)return;
+await fs.collection('pcCheckinCodes').doc(id+'__'+tid+'__'+hash).set({pc:id});
+feitos[tid]=hash;X.lsSet(kh,JSON.stringify(feitos))
+}))}
+async function garantirCodigos(){
+var id=baseId(),fs=X.db(),falta=times().filter(function(t){return !priv.codes[t.id]});
+await garantirHash(id,fs);if(!falta.length)return;
+var b=fs.batch(),codes={...priv.codes};
+falta.forEach(function(t){var c=codigo();codes[t.id]=c;b.set(fs.collection('pcCheckinCodes').doc(id+'__'+t.id+'__'+APXHash.hcod(id,t.id,c)),{pc:id})});
+b.set(fs.collection('pcCheckinPriv').doc(id),{codes:codes},{merge:true});
+await b.commit();priv.codes=codes;X.lsSet('ap_pcck_codes_'+id,JSON.stringify(codes))}
 function publicar(soTimes,extra){var id=pcId(),fs=X.db(),s=pcState()||{};
 var dados=Object.assign({v:1,nome:String(s.name||'Ponto Corrido').slice(0,90),equipes:listaPublica(),atualizado:firebase.firestore.FieldValue.serverTimestamp()},extra||{});
 return garantirCodigos().then(function(){return fs.collection('pcCheckin').doc(id).set(dados,{merge:true})}).then(function(){if(soTimes)X.T('Times do link atualizados.','sucesso')}).catch(function(e){X.T(erroFb(e),'erro');throw e})}
@@ -4812,16 +4877,16 @@ return P.comTempo(bt.commit().then(function(){return nref}),20000)})
 .then(function(ref){X.lsSet('apx_insc_'+id,JSON.stringify({id:ref&&ref.id,nome:v('nome')}));P.pagina(cab+'<div id="apx-meu-status"></div>');acompanhar(fs,id,e,true)})
 .catch(function(x2){btn.disabled=false;delete f.dataset.env;er.textContent=/permission/.test(x2&&x2.code)?'O check-in fechou ou a inscrição não foi aceita.':(P.redeFalhou(x2)?'Sem internet. Confira a conexão e envie de novo.':(x2&&x2.message)||'Não deu certo.')})}};
 acompanhar(fs,id,e);vivo(fs,id,e);presenca(fs,id,e,cc);if(CT&&CT.pubMontar)CT.pubMontar(fs,id,e,cc);
-(function(){try{var u=new URL(location.href),qt=u.searchParams.get('t'),qk=String(u.searchParams.get('k')||'').trim().toUpperCase();if(!qt)return;if(/^[A-Z0-9]{6}$/.test(qk))X.lsSet('apx_cod_'+id+'_'+qt,qk);u.searchParams.delete('k');u.searchParams.delete('t');history.replaceState(null,'',u.toString());
-setTimeout(function(){var bt=document.querySelector('.apx-pc-time[data-t="'+qt.replace(/["\\]/g,'')+'"]');if(bt)bt.click()},350)}catch(x){}})();
+(function(){try{var u=new URL(location.href),qt=u.searchParams.get('t'),qk=String(u.searchParams.get('k')||'').trim().toUpperCase();if(!qt&&!qk)return;if(qt&&/^[A-Za-z0-9_-]{1,128}$/.test(qt)&&/^[A-Z0-9]{6}$/.test(qk))X.lsSet('apx_cod_'+id+'_'+qt,qk);u.searchParams.delete('k');u.searchParams.delete('t');history.replaceState(null,'',u.toString());
+if(qt)setTimeout(function(){var bt=Array.from(document.querySelectorAll('.apx-pc-time[data-t]')).find(el=>el.dataset.t===qt);if(bt)bt.click()},350)}catch(x){}})();
 }).catch(function(x){if(P.redeFalhou(x))return P.semRede(de);P.pagina('<p class="apx-marca">ANALISTA PRO · CHECK-IN</p><h1>Check-in indisponível</h1><p class="apx-sub">'+esc(/permission/.test(x&&x.code)?'O check-in ainda não foi ativado no servidor.':'Não foi possível abrir o check-in.')+'</p>')})},de)}
-function botaoVisita(){var code=String(Q.get('camp')||'').replace(/[^\w-]/g,'');if(!/^pc-/.test(code))return;var tem=null;
+function botaoVisita(){var code=(APLinks.parse(Q.get('camp'))||[])[0]||'';if(!/^pc-/.test(code))return;var tem=null;
 function por(){if(!tem)return;var sh=document.getElementById('ppShareButton');if(!sh||document.getElementById('apx-ck-visita'))return;var a=document.createElement('a');a.id='apx-ck-visita';a.href=linkPc(code);a.textContent='✅ Check-in / inscrever time';a.className='apx-btn-link';a.style.marginLeft='8px';var alvo=document.getElementById('ap-arte-visita')||sh;alvo.after(a)}
-var t=0;(function esp(){var fs=X.db();if(!fs){if(t++<40)setTimeout(esp,250);return}fs.collection('pcCheckin').doc(code).get().then(function(d){tem=d.exists&&d.data().dia!=null;por()}).catch(function(){})})();
+var t=0;(function esp(){var fs=X.db();if(!fs){if(t++<40)setTimeout(esp,250);return}fs.collection('pcCheckin').doc(code).get().then(function(d){tem=d.exists&&(d.data().dia!=null||d.data().datas?.length);por()}).catch(function(){})})();
 X.aoMudar(por)}
 function montar(){var par=Q.get('ajudante');if(!par){try{var pd=JSON.parse(localStorage.getItem('apx_convite_pend')||'null');if(pd&&Date.now()-pd.t<30*60e3)par=pd.par}catch(e){}}try{firebase.auth().onAuthStateChanged(function(u){if(!u||u.isAnonymous)return;try{var pd=JSON.parse(localStorage.getItem('apx_convite_pend')||'null');if(pd&&Date.now()-pd.t<30*60e3)setTimeout(function(){aceitarConvite(pd.par)},1200)}catch(e){}})}catch(e){}
 if(par&&!montar.cv){montar.cv=1;var tenta=function(n){var u=X.user();if((u&&!u.isAnonymous)||n>8)return aceitarConvite(par);setTimeout(function(){tenta(n+1)},500)};setTimeout(function(){tenta(0)},1500)}
-if(Q.has('camp'))botaoVisita();var c=Q.get('checkin');if(c!==null){c=String(c).replace(/[^\w-]/g,'').slice(0,64);if(/^pc-/.test(c))return paginaPc(c);return}if(!Q.has('camp')&&!Q.has('jogador'))montarDono()}
+if(Q.has('camp'))botaoVisita();var c=Q.get('checkin');if(c!==null){if(APLinks.parse(c))return paginaPc(c);return window.APXPub.pagina('<h1>Link de check-in inválido</h1><p>Confira o endereço com o organizador.</p>')}if(!Q.has('camp')&&!Q.has('jogador'))montarDono()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',montar);else montar();
 window.APXB5ck={ev:function(){return ev},conf:function(){return conf},times:times,pcId:pcId,souDono:souDono,ciclo:cicloAtual};
 function barraContas(){var aj=ajudas(),u=X.user(),bx=document.getElementById('apx-contas');if(!u||u.isAnonymous||!aj.length){if(bx)bx.remove();return}
@@ -4977,7 +5042,7 @@ function fonte(){return window.__apPcPublicSource||{}}
 function timePorNome(n){var k=String(n||'').trim().toLowerCase();return (fonte().teams||[]).find(function(t){return String(t.name||'').trim().toLowerCase()===k})||null}
 function fechar(){var o=document.getElementById('apx-ov');if(o)o.remove();try{var u=new URL(location.href);if(u.searchParams.has('time')){u.searchParams.delete('time');history.replaceState(null,'',u)}}catch(e){}}
 function paginaTime(nome){var rs=linhas(),r=null;rs.forEach(function(tr,i){var d=dadosLinha(tr,i);if(d.nome.toLowerCase()===String(nome).trim().toLowerCase())r=d});var t=timePorNome(nome)||{};if(!r&&!t.name)return;
-r=r||{pos:'—',nome:t.name,pts:0,kills:0,booyah:0,logo:t.logo};var code=String(Q.get('camp')||'').replace(/[^\w-]/g,'');
+r=r||{pos:'—',nome:t.name,pts:0,kills:0,booyah:0,logo:t.logo};var code=(APLinks.parse(Q.get('camp'))||[])[0]||'';
 var u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('camp',code);u.searchParams.set('time',t.id||r.nome);var link=u.toString();
 var hi=t.id?histTime(t):null;fechar();var o=document.createElement('div');o.id='apx-ov';o.className='apx apx-ov';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Página do time '+r.nome);
 o.innerHTML='<div class="apx-ov-box">'+(ok(t.banner)?'<div class="apx-ov-ban" style="background-image:url(&quot;'+esc(t.banner)+'&quot;)"></div>':'<div class="apx-ov-ban"></div>')+'<button type="button" class="apx-ov-x" aria-label="Fechar">✕</button>'+
@@ -5055,7 +5120,7 @@ window.APXPremioHTML=premioHTML;
 function arteVisita(){var rs=linhas().slice(0,3).map(dadosLinha);if(!rs.length)return;var f=fonte(),ms=(f.mvps||[]).slice().sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))}),m=ms[0];
 var t=m&&(f.teams||[]).find(function(x){return String(x.id)===String(m.teamId)});var h=document.querySelector('.ppSite .ppHero h1');
 compartilharArte({titulo:h?h.textContent.trim():'X-Treino',data:new Date().toLocaleDateString('pt-BR'),top:rs.map(function(r){var tt=timePorNome(r.nome);return{nome:r.nome,logo:(tt&&tt.logo)||r.logo,pts:r.pts,kills:r.kills}}),mvp:m?{nome:m.name,time:m.team||(t&&t.name)||'',kills:m.kills,foto:m.photo||(t&&t.logo)||''}:null})}
-function montarVisita(){var code=String(Q.get('camp')||'').replace(/[^\w-]/g,'');if(!/^pc-/.test(code))return;
+function montarVisita(){var code=(APLinks.parse(Q.get('camp'))||[])[0]||'';if(!/^pc-/.test(code))return;
 var n=0;(function esp(){var fs=X.db();if(!fs){if(n++<40)setTimeout(esp,250);return}fs.collection('pcCheckin').doc(code).onSnapshot(function(d){evPub=d.exists?d.data():null;decorar()},function(){})})();
 X.aoMudar(decorar);setInterval(function(){if(!document.hidden)decorar()},60000);decorar()}
 if(Q.has('camp')){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',montarVisita);else montarVisita()}
@@ -5481,14 +5546,14 @@ var n=0;(function marca(){var cx=document.querySelectorAll('#apPcRoot [data-day-
 cx.forEach(function(i){var on=ids.indexOf(i.dataset.dayActive)>=0;if(i.checked!==on){i.checked=on;i.dispatchEvent(new Event('change',{bubbles:true}))}});X.T(ids.length+' time(s) confirmado(s) já marcados na Tabela do dia.','sucesso')})()}
 function checarSeg(c){var k=K(),id=k.pcId(),fs=db(),pr=k.priv()||{},box=function(){return document.getElementById('cc-seg')};if(!box()||!fs)return;
 var ok='<span class="cc-bd g">OK</span>',at='<span class="cc-bd w">Atenção</span>',ln=function(st,t,s2,extra){return '<div class="cc-prow"><div class="cc-info"><b>'+t+'</b><small>'+s2+'</small></div>'+(extra||'')+st+'</div>'};
-var r1=fs.collection('pcCheckin').doc(id).collection('ocorrencias').get().then(function(){return true},function(e){return !/permission/.test(e&&e.code)});
-var r2=fs.collection('pcCheckin').doc(id).collection('presenca').get().then(function(sn){var n=0;sn.forEach(function(d){if(d.data().codigo!==undefined)n++});return n},function(){return 0});
-var r3=fs.collection('pcAjudantes').where('pc','==',id).get().then(function(sn){var n=0;sn.forEach(function(d){if(d.data().pc===id)n++});return n},function(){return 0});
+var r1=fs.collection('liveRegras').doc('v12201').get({source:'server'}).then(function(){return true},function(){return false});
+var r2=fs.collection('pcCheckin').doc(id).collection('presenca').get({source:'server'}).then(function(sn){var n=0;sn.forEach(function(d){if(d.data().codigo!==undefined)n++});return n},function(){return null});
+var r3=fs.collection('pcAjudantes').where('pc','==',id.split('__')[0]).get({source:'server'}).then(function(sn){var n=0;sn.forEach(function(d){if(d.data().pc===id.split('__')[0])n++});return n},function(){return null});
 Promise.all([r1,r2,r3]).then(function(r){var b=box();if(!b)return;var h='';
-h+=ln(r[0]?ok:at,'Regras do Firebase',r[0]?'As regras novas estão publicadas.':'Publique o firestore.rules da versão nova no console do Firebase.');
+h+=ln(r[0]?ok:at,'Regras do Firebase',r[0]?'Marcador 12.20.1 acessível. As permissões precisam de testes separados.':'Não foi possível confirmar a versão no servidor.');
 h+=ln(pr.codesEm?ok:at,'Códigos dos times',pr.codesEm?'Trocados em '+new Date(pr.codesEm).toLocaleDateString('pt-BR')+'.':'Troque todos uma vez: nas versões antigas o código podia ser lido por outras pessoas.',pr.codesEm?'':'<button type="button" class="cc-btn d" data-act="trocarTodos">Trocar</button> ');
-h+=ln(r[1]?at:ok,'Presença pública sem código',r[1]?r[1]+' registro(s) antigo(s) ainda com código: abra o check-in de novo em instantes para limpar.':'Nenhum código aparece para o público.');
-h+=ln(r[2]?at:ok,'Ajudantes',r[2]?r[2]+' ajudante(s). Confira as permissões de cada um logo acima.':'Nenhum ajudante com acesso.');
+h+=r[1]===null?ln(at,'Presença pública sem código','Não foi possível consultar o servidor.'):ln(r[1]?at:ok,'Presença pública sem código',r[1]?r[1]+' registro(s) antigo(s) ainda com código: abra o check-in de novo em instantes para limpar.':'Nenhum código aparece para o público.');
+h+=r[2]===null?ln(at,'Ajudantes','Não foi possível consultar o servidor.'):ln(r[2]?at:ok,'Ajudantes',r[2]?r[2]+' ajudante(s). Confira as permissões de cada um logo acima.':'Nenhum ajudante com acesso.');
 h+=ln(at,'Sua conta Google','Ligue a verificação em 2 etapas: é ela que protege o X-Treino se alguém descobrir sua senha.','<a class="cc-btn" href="https://myaccount.google.com/signinoptions/two-step-verification" target="_blank" rel="noopener noreferrer">Abrir</a> ');
 h+='<p class="cc-sub" style="margin-top:10px">Dica: mande o 🔑 link do time só para o capitão, nunca no grupo. Se vazar, troque o código daquele time.</p>';b.innerHTML=h})}
 function arquivo(c){var hist=c.priv.hist||{},pres=c.priv.pres||{},l=Object.keys(hist).sort().reverse().slice(0,12);if(!l.length)return '<p class="cc-vazio">O arquivo começa a partir do primeiro X-Treino.</p>';
@@ -5700,7 +5765,7 @@ function abrirNoLeitor(dataUrl){fetch(dataUrl).then(function(r){return r.blob()}
 function carregarAjud(c){var box=document.getElementById('cc-ajud');if(!box)return;var k=K(),id=k.pcId();db().collection('pcAjudantes').where('pc','==',id).get().then(function(sn){var l=[];sn.forEach(function(d){var x=d.data();if(x.pc===id)l.push({doc:d.id,uid:x.uid,n:x.nome&&x.email?x.email:(x.email||x.nome||'Ajudante')})});var pm=k.priv().perms||{};
 var b2=document.getElementById('cc-ajud');if(!b2)return;b2.innerHTML=l.length?l.map(function(a){var p=pm[a.uid]||{};return '<div class="cc-prow"><div class="cc-info"><b>🤝 '+esc(a.n)+'</b><div class="cc-tgl" style="margin-top:6px">'+[['ck','👥 Check-in'],['dia','🎮 Dia do treino'],['disc','⚖️ Disciplina']].map(function(x){return '<button type="button" data-perm="'+x[0]+'" data-uid="'+esc(a.uid)+'" class="'+(p[x[0]]!==false?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div></div><button type="button" class="cc-ib" data-ajrem="'+esc(a.doc)+'" aria-label="Remover">🗑️</button></div>'}).join(''):'<p class="cc-vazio">Nenhum ajudante. Convide alguém de confiança.</p>'}).catch(function(e){var b2=document.getElementById('cc-ajud');if(b2)b2.innerHTML='<p class="cc-vazio">'+esc(K().erroFb(e))+'</p>'})}
 function mudarPerm(b){var k=K(),pr=k.priv(),uid=b.dataset.uid,kk=b.dataset.perm,pm=Object.assign({},pr.perms||{}),p=Object.assign({},pm[uid]||{});p[kk]=p[kk]===false;pm[uid]=p;pr.perms=pm;b.classList.toggle('on',p[kk]!==false);var up={perms:{}};up.perms[uid]=p;mergePriv(up).then(function(){k.logAcao('mudou permissões de ajudante')}).catch(function(){})}
-function removerAjud(docId){var k=K();APUI.modal({titulo:'Remover ajudante',texto:'A pessoa deixa de ver o check-in.',botoes:[{texto:'Cancelar',tipo:'normal',valor:false},{texto:'Remover',tipo:'perigo',valor:true}]}).then(function(ok){return ok&&window.APReauth?APReauth().then(function(){return true},function(){return false}):ok}).then(function(ok){if(!ok)return;db().collection('pcAjudantes').doc(docId).delete().then(function(){k.logAcao('removeu um ajudante');rerender()}).catch(function(e){X.T(k.erroFb(e),'erro')})})}
+function removerAjud(docId){var k=K();APUI.modal({titulo:'Remover ajudante',texto:'A pessoa perde o acesso e o convite anterior deixa de valer para novos ajudantes.',botoes:[{texto:'Cancelar',tipo:'normal',valor:false},{texto:'Remover',tipo:'perigo',valor:true}]}).then(function(ok){return ok&&window.APReauth?APReauth().then(function(){return true},function(){return false}):ok}).then(function(ok){if(!ok)return;APLinks.revokeHelper(db(),k.pcId(),docId).then(function(){k.logAcao('removeu um ajudante');rerender()}).catch(function(e){X.T(k.erroFb(e),'erro')})})}
 function cfgAtual(){var ev=K().ev()||{},o={};['treino','dia','dias','hora','fecha','abreH','vagas','sobre','regras','premio','formato','taxa','contatos'].forEach(function(k2){if(ev[k2]!==undefined)o[k2]=ev[k2]});return o}
 function salvarModelo(){var k=K();APUI.modal({titulo:'💾 Salvar modelo',html:'<div class="apx-form"><label>Nome do modelo<input data-f="n" maxlength="40" placeholder="Ex.: X-Treino de quarta"></label></div>',botoes:[{texto:'Cancelar',tipo:'normal'},{texto:'Salvar',tipo:'primario',acao:function(){var n=ultimoModal().querySelector('[data-f=n]').value.trim();if(!n)return false;var l=(k.priv().modelos||[]).concat([{nome:n.slice(0,40),cfg:cfgAtual()}]).slice(-10);k.priv().modelos=l;return mergePriv({modelos:l}).then(function(){X.T('Modelo salvo.','sucesso');rerender()}).catch(function(){return false})}}]})}
 function usarModelo(i){var k=K(),m=(k.priv().modelos||[])[i];if(!m)return;APUI.modal({titulo:'Usar "'+m.nome+'"',texto:'O cronograma, o formato e as regras deste X-Treino viram os do modelo.',botoes:[{texto:'Cancelar',tipo:'normal',valor:false},{texto:'Usar',tipo:'primario',valor:true}]}).then(function(ok){if(!ok)return;k.publicar(false,Object.assign({},m.cfg,{ativo:true})).then(function(){k.logAcao('aplicou o modelo '+m.nome);X.T('Modelo aplicado.','sucesso')}).catch(function(){})})}
@@ -6747,7 +6812,7 @@ return db().collection('campOwners').where('owner','==',u).limit(1).get().then(f
 if(c||!cria)return c;c=novo();return db().collection('campOwners').doc(c).set({owner:u,em:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){return c})})
 .then(function(x){if(x)try{localStorage.setItem(K+u,x)}catch(e){}return x})}
 function espelha(u,c){return db().collection('publicChampionships').doc('pc-'+u).get().then(function(s){if(!s.exists)throw new Error('Publique o link fixo primeiro.');
-var d=s.data()||{};delete d.ownerUid;delete d.id;delete d.owner;d.published=d.published===true;d.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+var d=APLinks.table(s.data()||{});delete d.id;d.published=d.published===true;d.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
 return db().collection('campPub').doc(c).set(d)})}
 function link(c){var u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('camp',c);return u.toString()}
 function copiar(){var u=uid();if(!u||!db())return T('Entre na sua conta para criar o link curto.','aviso');
@@ -6856,22 +6921,48 @@ var dono='',estado=null,des=null,player=null,box=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function uidDe(v){v=String(v||'');var m=/^pc-([A-Za-z0-9]{10,64})(?:__|$)/.exec(v);return m?m[1]:''}
 var LIVE=(new URLSearchParams(location.search).get('live')||''),liveUid=uidDe(LIVE),liveBusca=0,autoAbriu=0;
-function uidLink(){if(liveUid||!LIVE||liveBusca)return liveUid;liveBusca=1;
-try{firebase.firestore().collection('liveLink').doc(LIVE).get().then(function(d){liveUid=(d.exists&&d.data().uid)||'';if(!liveUid)foraDoAr('Link da live não encontrado. Peça o link de novo ao organizador.');desenha()},function(){foraDoAr('Não deu para abrir este link agora.')})}catch(e){liveBusca=0}
+var tabela=new URLSearchParams(location.search).get('camp')||'';
+if(LIVE&&tabela&&LIVE!==tabela){LIVE='';liveUid=''}
+var codigoLive=LIVE||(/^[a-z2-9]{8}$/.test(tabela)?tabela:'');
+function uidLink(){if(liveUid||!codigoLive||liveBusca||!/^[a-z2-9]{8}$/.test(codigoLive))return liveUid;liveBusca=1;
+try{firebase.firestore().collection('liveLink').doc(codigoLive).get({source:'server'}).then(function(d){liveUid=d.exists&&/^[A-Za-z0-9]{10,64}$/.test(d.data().uid||'')?d.data().uid:'';if(LIVE&&!liveUid)foraDoAr('Link da live não encontrado. Peça o link de novo ao organizador.');desenha()},function(){liveBusca=0;if(LIVE)foraDoAr('Não deu para abrir este link agora.')})}catch(e){liveBusca=0}
 return''}
 function ondeLive(){return document.querySelector('.ppWrap')||document.querySelector('#apx-pubroot')||document.querySelector('body>main')}
 function alvo(){var q=new URLSearchParams(location.search);
 if(LIVE)return{uid:uidLink(),onde:ondeLive()};
-if(q.get('camp'))return{uid:uidDe(q.get('camp')),onde:document.querySelector('.ppWrap')};
+if(q.get('camp')){var wrap=document.querySelector('.ppWrap');return{uid:wrap?(uidDe(q.get('camp'))||uidLink()):'',onde:wrap}}
 if(q.get('checkin'))return{uid:uidDe(q.get('checkin')),onde:document.querySelector('#apx-pubroot')};
 var pc=document.getElementById('apPcRoot');if(pc&&pc.getClientRects().length){var u=null;try{u=firebase.auth().currentUser}catch(e){}if(u&&!u.isAnonymous)return{uid:u.uid,onde:pc}}
 return{uid:'',onde:null}}
-function ouvir(uid){if(uid===dono)return;if(des){try{des()}catch(e){}des=null}dono=uid;estado=null;desenha();if(!uid)return;
-try{des=firebase.firestore().collection('lives').doc(uid).onSnapshot(function(d){estado=d.exists?d.data():null;desenha()},function(){estado=null;desenha()})}catch(e){}}
-function aoVivo(){return!!(estado&&estado.status==='live')}
+var expira=0,sessao='',geracao=0;
+function presente(uid,x){
+if(!uid||!x||x.status!=='live'||navigator.onLine===false||!/^[a-f0-9]{32}$/.test(x.sessao||''))return false;
+var base='pc-'+uid,c=x.campeonatoId;
+if(typeof c!=='string'||(c!==base&&!(c.startsWith(base+'__')&&/^[A-Za-z0-9_-]{1,40}$/.test(c.slice(base.length+2)))))return false;
+var i=x.inicio&&x.inicio.toMillis?x.inicio.toMillis():0,p=x.pulso&&x.pulso.toMillis?x.pulso.toMillis():0,n=Date.now();
+return i>0&&p>=i&&p<=n+5000&&n-p<65000&&n-i<14400000}
+function ouvir(uid){if(uid===dono)return;if(des){des();des=null}clearTimeout(expira);dono=uid;estado=null;desenha();if(!uid)return;
+try{des=firebase.firestore().collection('lives').doc(uid).onSnapshot({includeMetadataChanges:true},function(d){
+if(uid!==dono)return;clearTimeout(expira);
+estado=d.exists&&!d.metadata.fromCache&&!d.metadata.hasPendingWrites?d.data():null;
+if(presente(uid,estado))expira=setTimeout(desenha,Math.min(estado.pulso.toMillis()+65000,estado.inicio.toMillis()+14400000)-Date.now()+1);
+desenha()},function(){if(uid===dono){estado=null;desenha()}})}catch(e){}}
+function aoVivo(){if(!presente(dono,estado))return false;
+var q=new URLSearchParams(location.search),camp=q.get('camp')||q.get('checkin');
+if(LIVE)return true;
+if(q.get('camp')){
+ var picker=document.getElementById('ppModePicker'),modo=picker?.value||camp.split('__')[1]||'normal';
+ camp='pc-'+dono+(modo==='normal'?'':'__'+modo)
+}
+return !camp||camp===estado.campeonatoId}
 function desenha(){var a=alvo();if(a.uid!==dono){ouvir(a.uid);return}
-if(!aoVivo()){if(player){player.fim('A transmissão terminou.')}else if(LIVE&&a.onde&&(dono||liveUid)){foraDoAr('⚫ Fora do ar agora. A tabela fica logo abaixo; quando a live começar, ela abre aqui sozinha.')}else if(box){box.remove();box=null}return}
-if(!a.onde)return;
+var ativa=a.onde&&aoVivo();
+if(sessao&&(!ativa||sessao!==estado.sessao)){
+geracao++;autoAbriu=0;sessao='';
+if(player){player.fechar();player=null}if(box){box.remove();box=null}}
+if(!ativa){if(LIVE&&a.onde&&(dono||liveUid))foraDoAr('Fora do ar agora.');else if(box){box.remove();box=null}return}
+sessao=estado.sessao;
+if(box)delete box.dataset.off;
 if(!box){box=document.createElement('section');box.className='aplv';box.id='aplv';box.setAttribute('aria-label','Transmissão ao vivo')}
 var pai=a.onde.id==='apPcRoot'?a.onde:a.onde.parentNode,ref=a.onde.id==='apPcRoot'?a.onde.firstChild:a.onde;
 if(pai&&(box.parentNode!==pai||box.nextSibling!==ref)&&ref!==box)pai.insertBefore(box,ref)
@@ -6884,14 +6975,19 @@ function dbLive(){var a=appLive();return a?a.firestore():firebase.firestore()}
 function authLive(){var a=appLive();try{return a&&a.auth?a.auth():firebase.auth()}catch(e){return null}}
 function foraDoAr(t){var o=ondeLive();if(!o||player)return;if(!box){box=document.createElement('section');box.className='aplv';box.id='aplv'}
 var pai=o.id==='apPcRoot'?o:o.parentNode;if(box.parentNode!==pai||box.nextSibling!==o)pai.insertBefore(box,o);
-if(box.dataset.t!=='off:'+t){box.dataset.t='off:'+t;box.innerHTML='<p class="aplv-off" role="status">'+esc(t)+'</p>'}}
-function abrir(){if(player||!dono)return;var b=box.firstChild;b.disabled=true;b.lastChild.textContent='Carregando…';
-import(new URL('live-player.js?v=12.20.0',location.href).href).then(function(m){
-player=m.abrir(box,{db:dbLive(),auth:authLive(),dono:dono,titulo:(estado&&estado.titulo)||'',fechar:function(){player=null;if(box){box.innerHTML='';box.dataset.t=''}desenha()}})
+if(box.dataset.off!==t){box.dataset.off=t;delete box.dataset.t;box.innerHTML='<p class="aplv-off" role="status">'+esc(t)+'</p>'}}
+function abrir(){if(player||!box||!aoVivo()||!box.firstChild||box.firstChild.disabled)return;var pedido=geracao,b=box.firstChild;b.disabled=true;b.lastChild.textContent='Carregando…';
+import(new URL('live-player.js?v=12.20.1',location.href).href).then(function(m){
+if(pedido!==geracao||player||!box||!aoVivo())return;
+player=m.abrir(box,{sessao:sessao,ativa:aoVivo,db:dbLive(),auth:authLive(),dono:dono,titulo:(estado&&estado.titulo)||'',fechar:function(){player=null;if(box){box.innerHTML='';box.dataset.t=''}desenha()}})
 }).catch(function(){b.disabled=false;b.lastChild.textContent='Não carregou. Toque de novo.'})}
 var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;desenha()},300)}).observe(document.documentElement,{childList:true,subtree:true});
 (function liga(n){try{if(window.firebase&&firebase.apps&&firebase.apps.length){firebase.auth().onAuthStateChanged(function(){desenha()});desenha();return}}catch(e){}if((n||0)<80)setTimeout(function(){liga((n||0)+1)},250)})();
-window.APLive={_estado:function(){return{dono:dono,estado:estado,aberto:!!player}}};
+window.addEventListener('offline',function(){estado=null;desenha()});
+window.addEventListener('online',function(){liveBusca=0;ouvir('');desenha()});
+document.addEventListener('change',function(e){if(e.target?.id==='ppModePicker')desenha()});
+window.addEventListener('pageshow',desenha);document.addEventListener('visibilitychange',desenha);
+window.APLive={presente:presente,_estado:function(){return{dono:dono,estado:estado,aberto:!!player}}};
 })();</script>
 <style id="ap-css-96">#apx-live-tab{position:relative}.aplv-bd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#ff3b5c;color:#fff;font:800 12px Inter,system-ui,sans-serif;vertical-align:middle;box-sizing:border-box}#apx-live .aplv-org{max-width:none;margin:0 0 12px}#apx-live .aplv-st{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}#apx-live .aplv-st i{width:10px;height:10px;border-radius:50%;background:#5f7488;flex:none}#apx-live .aplv-st.on i{background:#ff3b5c}#apx-live button.aplv-tx{width:100%;min-height:64px;border:0;border-radius:13px;background:linear-gradient(90deg,#ff3b5c,#ff7a45);color:#fff;font:800 19px Inter,system-ui,sans-serif}#apx-live .aplv-it{border:1px solid #18c8ff33;border-radius:10px;padding:10px;margin:8px 0;background:#020b16}#apx-live .aplv-it p{margin:3px 0;font-size:13.5px}#apx-live .aplv-lim{display:flex;align-items:center;gap:6px;font-size:13px}#apx-live .aplv-lim input{width:84px;min-height:46px;border-radius:10px;border:1px solid #18c8ff55;background:#071a2c;color:#fff;padding:0 10px;font:700 15px Inter,system-ui,sans-serif}#apx-live .aplv-av{border-color:#ffe66d88}#apx-live .aplv-av b{color:#ffe66d}#apx-live ol{margin:6px 0 0;padding-left:20px}#apx-live li{margin:3px 0}</style>
 <script id="ap-xlive-org">(function(){'use strict';
@@ -6899,7 +6995,7 @@ var REGRAS=['Só transmitir partidas de Free Fire do seu próprio campeonato/X-T
 'Proibido: conteúdo adulto, violência real, ódio, ofensas, golpe, divulgação de hack ou venda de contas, dados pessoais de qualquer pessoa (telefone, endereço, documentos) e conteúdo que não seja o jogo.',
 'Anti-telar: transmita com o jogo em modo espectador COM ATRASO do próprio Free Fire. Nunca use a live para passar posição durante a partida.',
 'Quebrou regra → suspensão; reincidência → banimento. Toda ação fica registrada.'];
-var V='12.18.1',APK='com.analistapro.live';
+var V='12.20.1',APK='com.analistapro.live';
 var uidAt='',me=null,sol=null,live=null,nEsp=0,pend=[],subs=[],aberto=false,formAb=false,instalar=false,carregando=false;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function usuario(){try{var u=firebase.auth().currentUser;return u&&!u.isAnonymous?u:null}catch(e){return null}}
@@ -6910,17 +7006,24 @@ function modo(){var b=document.querySelector('#apPcRoot [data-mode].active'),id=
 var k=id==='normal'?'':id.replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
 return{nome:(b?b.textContent.trim():'')||'X-Treino',camp:'pc-'+(u?u.uid:'')+(k?'__'+k:'')}}
 function carrega(u){para();uidAt=u.uid;me=null;sol=null;live=null;nEsp=0;pend=[];carregando=true;var d=fs();
-d.collection('liveRegras').doc('v12181').get().then(function(){
-return d.collection('liveTransmissores').limit(1).get().then(function(){return true},function(){return false}).then(function(adm){
-if(adm){me={admin:true,status:'aprovado'};
-subs.push(d.collection('liveSolicitacoes').where('status','==','pendente').limit(100).onSnapshot(function(sn){pend=[];sn.forEach(function(x){if(x.id!==u.uid)pend.push(Object.assign({uid:x.id},x.data()))});pinta()},function(){}))}
-else{subs.push(d.collection('liveSolicitacoes').doc(u.uid).onSnapshot(function(x){sol=x.exists?x.data():null;pinta()},function(){}));
-subs.push(d.collection('liveTransmissores').doc(u.uid).onSnapshot(function(x){var t=x.exists?x.data():null;me={admin:false,status:t?t.status:'sem',motivo:t&&t.motivo||''};pinta()},function(){me={admin:false,status:'sem'};pinta()}))}
-subs.push(d.collection('lives').doc(u.uid).onSnapshot(function(x){live=x.exists?x.data():null;pinta()},function(){}));
+d.collection('liveRegras').doc('v12201').get({source:'server'}).then(function(){
+return d.collection('liveRegras').doc('gestao').get({source:'server'}).then(function(){return true},function(){return false}).then(function(adm){
+if(uidAt!==u.uid||usuario()?.uid!==u.uid)return;
+if(adm)subs.push(d.collection('liveSolicitacoes').where('status','==','pendente').limit(100).onSnapshot({includeMetadataChanges:true},function(sn){
+ if(uidAt!==u.uid)return;
+ pend=[];if(!sn.metadata.fromCache)sn.forEach(function(x){pend.push(Object.assign({},x.data(),{uid:x.id}))});pinta()
+},function(){pend=[];pinta()}));
+subs.push(d.collection('liveSolicitacoes').doc(u.uid).onSnapshot(function(x){if(uidAt===u.uid){sol=x.exists?x.data():null;pinta()}},function(){}));
+subs.push(d.collection('liveTransmissores').doc(u.uid).onSnapshot({includeMetadataChanges:true},function(x){
+ if(uidAt!==u.uid)return;
+ var t=x.exists&&!x.metadata.fromCache&&!x.metadata.hasPendingWrites?x.data():null;
+ me={admin:adm,status:t?t.status:'sem',motivo:t&&t.motivo||''};pinta()
+},function(){if(uidAt===u.uid){me={admin:adm,status:'sem'};pinta()}}));
+subs.push(d.collection('lives').doc(u.uid).onSnapshot({includeMetadataChanges:true},function(x){live=x.exists&&!x.metadata.fromCache&&!x.metadata.hasPendingWrites?x.data():null;pinta()},function(){live=null;pinta()}));
 subs.push(d.collection('liveSinal').doc(u.uid).collection('espectadores').onSnapshot(function(sn){var n=0;sn.forEach(function(x){if(x.data().estado==='ok')n++});nEsp=n;pinta()},function(){}));
 carregando=false;pinta()})
-},function(){me={velhas:true};carregando=false;pinta()})}
-function noAr(){if(!live||live.status!=='live')return 0;var i=live.inicio&&live.inicio.toMillis?live.inicio.toMillis():0;return i&&Date.now()-i<4*3600e3?i:0}
+},function(){if(uidAt===u.uid){me={velhas:true};carregando=false;pinta()}})}
+function noAr(){return window.APLive.presente(uidAt,live)&&live.campeonatoId===modo().camp?live.inicio.toMillis():0}
 function status(){var i=noAr();if(!i)return'<p class="aplv-st"><i></i>Fora do ar</p>';
 var m=Math.max(0,Math.floor((Date.now()-i)/60000));return'<p class="aplv-st on"><i></i>Ao vivo há '+(m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min')+' · '+nEsp+' espectador'+(nEsp===1?'':'es')+'</p>'+(live.titulo?'<p>'+esc(live.titulo)+'</p>':'')}
 function passos(){var ios=/iPhone|iPad/i.test(navigator.userAgent);
@@ -6940,8 +7043,8 @@ function form(){return'<form class="aplv-f" novalidate><b>Pedir permissão para 
 '<p class="aplv-err" role="alert" style="color:#ff8a9c;margin:0"></p><div class="aplv-ob"><button type="submit" class="aplv-adm">Enviar pedido</button><button type="button" data-a="cancela">Cancelar</button></div></form>'}
 function corpo(){
 if(!me)return'<div class="aplv-org"><p>Carregando a transmissão ao vivo…</p></div>';
-if(me.velhas)return'<div class="aplv-org aplv-av"><p><b>⚠️ Live ainda não ativada:</b> publique o firestore.rules (passo do PASSO-A-PASSO-LIVE).</p></div>';
-var m=modo(),pode=me.admin||me.status==='aprovado',h='<div class="aplv-org"><p><b>🔴 Ao vivo — '+esc(m.nome)+'</b></p>'+status();
+if(me.velhas)return'<div class="aplv-org aplv-av"><p><b>⚠️ Live ainda não ativada:</b> verifique a conexão ou procure o responsável pelo aplicativo.</p></div>';
+var m=modo(),pode=me.status==='aprovado',h='<div class="aplv-org"><p><b>Transmissão — '+esc(m.nome)+'</b></p>'+status();
 if(pode)h+='<div class="aplv-ob"><button type="button" class="aplv-tx" data-a="tx">🔴 TRANSMITIR AGORA</button></div><div class="aplv-ob"><button type="button" data-a="ver">👁️ Ver como o público vê</button><button type="button" data-a="link">📋 Copiar link da live</button><button type="button" data-a="zap">📲 Enviar no WhatsApp</button>'+(/Android/i.test(navigator.userAgent)?'<button type="button" data-a="inst">📲 Instalar app de transmissão</button>':'')+'</div>';
 else if(me.status==='suspenso')h+='<p><b>⛔ Sua live está suspensa.</b> '+esc(me.motivo)+'</p>';
 else if(me.status==='banido')h+='<p><b>⛔ Sua conta não pode mais transmitir.</b> '+esc(me.motivo)+'</p>';
@@ -6957,8 +7060,8 @@ if(!f.elements.aceite.checked)return e.textContent='Para pedir, aceite as regras
 var u=usuario(),ts=firebase.firestore.FieldValue.serverTimestamp();f.querySelector('[type=submit]').disabled=true;
 fs().collection('liveSolicitacoes').doc(u.uid).set({nome:v('nome'),campeonato:v('campeonato'),frequencia:fr,mediaEspectadores:mm,aceiteRegras:true,aceiteEm:ts,criadoEm:ts,status:'pendente'})
 .then(function(){formAb=false;pinta(true)}).catch(function(){e.textContent='Não foi possível enviar agora.';f.querySelector('[type=submit]').disabled=false})}
-function admin(){return import(new URL('live-admin.js?v='+V,location.href).href).then(function(m){m.iniciar({db:fs(),FV:firebase.firestore.FieldValue,uid:usuario().uid});return m})}
-function transmitir(){var m=modo(),q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(m.nome).slice(0,180),dir=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
+function admin(){var id=usuario()?.uid;if(!id||id!==uidAt||!me?.admin)return Promise.reject(Error('Acesso restrito'));return import(new URL('live-admin.js?v='+V,location.href).href).then(function(m){if(id!==usuario()?.uid||!me?.admin)throw Error('Acesso restrito');m.iniciar({db:fs(),FV:firebase.firestore.FieldValue,uid:usuario().uid});return m})}
+function transmitir(){if(!usuario()||usuario().uid!==uidAt||me?.status!=='aprovado'||ajudante())return;var m=modo(),q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(Array.from(m.nome).slice(0,80).join("")),dir=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
 if(/Android/i.test(navigator.userAgent)){var fb=dir+'transmitir.html?instalar=1';
 location.href='intent://live?'+q+'#Intent;scheme=analistapro;package='+APK+';S.browser_fallback_url='+encodeURIComponent(fb)+';end';
 setTimeout(function(){if(!document.hidden){instalar=true;pinta(true)}},2500);return}
@@ -6973,7 +7076,7 @@ if(w){w.location.href='https://wa.me/?text='+encodeURIComponent('🔴 Assista à
 (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(l):Promise.reject()).then(function(){aviso('Link da live copiado: '+l)},function(){prompt('Copie o link da live:',l)})},
 function(e){if(w)w.close();alert((e&&e.message)||'Não deu para gerar o link agora.')})}
 else if(k==='inst'){instalar=!instalar;pinta(true)}
-else if(k==='ver')window.open(location.href.replace(/[?#].*$/,'')+'?camp=pc-'+encodeURIComponent(usuario().uid),'_blank','noopener');
+else if(k==='ver')window.open(location.href.replace(/[?#].*$/,'')+'?camp='+encodeURIComponent(modo().camp),'_blank','noopener');
 else if(k==='adm')admin().then(function(m){m.abrir({db:fs(),FV:firebase.firestore.FieldValue,uid:usuario().uid})}).catch(function(){alert('Não carregou o painel. Tente de novo.')});
 else if(k==='aprovar'){var li=painel().querySelector('[data-lim="'+uid+'"]'),n=parseInt(li&&li.value,10);if(!(n>=1&&n<=200))return alert('Limite de espectadores: 1 a 200.');
 a.disabled=true;admin().then(function(m){return m.faz('aprovar',uid,'',n)}).catch(function(e){alert('Não deu para aprovar: '+(e.code||e.message));a.disabled=false})}
@@ -7000,14 +7103,14 @@ pinta(true)}
 function botao(){var root=document.getElementById('apPcRoot'),u=usuario(),bar=root&&!root.hidden&&root.querySelector('.apPcTabs'),t=document.getElementById('apx-live-tab');
 if(!bar||!u||ajudante()){if(t)t.remove();var p=painel();if(p&&(!u||ajudante())){p.remove();aberto=false}return}
 if(u.uid!==uidAt&&!carregando)carrega(u);
-if(!t||t.parentNode!==bar){if(!t){t=document.createElement('button');t.type='button';t.id='apx-live-tab';t.className='secondary';t.textContent='🔴 Ao vivo';t.onclick=abrir}
+if(!t||t.parentNode!==bar){if(!t){t=document.createElement('button');t.type='button';t.id='apx-live-tab';t.className='secondary';t.textContent='Transmissão';t.onclick=abrir}
 var ck=bar.querySelector('#apx-pcck-tab');if(ck)ck.after(t);else bar.appendChild(t)}
 if(aberto&&!painel())abrir();selo()}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('#apPcRoot [data-tab],#apPcRoot [data-act="close"],#apPcRoot [data-mode],#apx-pcck-tab,#apx-ler-tab');
 if(b){aberto=false;formAb=false;instalar=false;var p=painel();if(p)p.remove()}},true);
 setInterval(function(){if(aberto&&!formAb)pinta()},30000);
 var tm=0;new MutationObserver(function(){if(tm)return;tm=setTimeout(function(){tm=0;botao()},300)}).observe(document.documentElement,{childList:true,subtree:true});
-(function liga(n){try{if(window.firebase&&firebase.apps&&firebase.apps.length){firebase.auth().onAuthStateChanged(function(){uidAt='';para();me=null;botao()});return}}catch(e){}if((n||0)<80)setTimeout(function(){liga((n||0)+1)},250)})();
+(function liga(n){try{if(window.firebase&&firebase.apps&&firebase.apps.length){firebase.auth().onAuthStateChanged(function(){uidAt='';para();me=null;pend=[];live=null;carregando=false;pinta(true);botao()});return}}catch(e){}if((n||0)<80)setTimeout(function(){liga((n||0)+1)},250)})();
 window.__APLiveOrg={_estado:function(){return{me:me,pend:pend.length,live:live,nEsp:nEsp,aberto:aberto,modo:usuario()?modo():null}}};
 })();</script>
 <script id="ap-sensi-lazy">(function(){var f=document.getElementById('sensiLabFrame'),p=document.getElementById('sensi-lab');if(!f||!p)return;function liga(){if(f.dataset.src&&p.classList.contains('active')){f.src=f.dataset.src;f.removeAttribute('data-src')}}new MutationObserver(liga).observe(p,{attributes:true,attributeFilter:['class']});liga()})();</script><script id="ap-nav-limpo">(function(){var re=/^[\s\u00a0]*(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})[\uFE0F\u200D\p{Extended_Pictographic}]*\s*/u;

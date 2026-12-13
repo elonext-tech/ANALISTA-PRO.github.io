@@ -1,1 +1,5 @@
-{"version": "12.18.1", "date": "2026-12-09", "notes": "Live: aba \"🔴 Ao vivo\" no Ponto Corrido; dono transmite sem pedir e vê as solicitações."}
+{
+  "version": "12.20.1",
+  "date": "2026-12-12",
+  "notes": "Correções nos links públicos, na navegação offline e na exibição do Sensi Lab em celulares."
+}
