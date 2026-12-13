@@ -19,5 +19,5 @@ test('Site oficial e download apontam para o repositório atual', () => {
   const base='https://elonext-tech.github.io/ANALISTA-PRO.github.io/';
   assert.ok(site.includes('rel="canonical" href="'+base+'"'));
   assert.ok(readFileSync('sitemap.xml','utf8').includes(base));
-  assert.ok(site.includes('https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/android-1.18-teste/ANALISTA-PRO.apk'));
+  assert.ok(site.includes('https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/android-1.19-teste/ANALISTA-PRO.apk'));
 });
