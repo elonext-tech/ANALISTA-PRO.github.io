@@ -22,9 +22,12 @@ jobs:
           node-version: '22'
       - name: Testar integração e sincronização sem credenciais
         run: |
-          node --test tests/central.test.cjs
-          node --test tests/repository.test.cjs
-          node --test tests/login.test.cjs tests/publish.test.cjs tests/visitor.test.cjs
+          node --test tests/*.test.cjs
           git diff --exit-code HEAD -- index.html
       - name: Confirmar domínio do Firebase Authentication
         run: node tests/firebase-domain.cjs
+      - name: Verificar vídeo WebRTC local e parada sem Firebase
+        run: |
+          python3 -m venv "$RUNNER_TEMP/video"
+          "$RUNNER_TEMP/video/bin/pip" install playwright==1.55.0
+          "$RUNNER_TEMP/video/bin/python" tests/video_browser.py

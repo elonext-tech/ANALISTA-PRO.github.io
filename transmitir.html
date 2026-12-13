@@ -35,7 +35,7 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;margin-top
   <p id="aviso" role="status" aria-live="polite"></p>
 
   <section id="tCel" class="card" hidden><h2>📱 No celular, use o app ANALISTA PRO Live</h2><p>Esta página é para transmitir pelo computador.</p>
-    <ol id="passosApk"><li>Peça ao ANALISTA PRO o arquivo do app <b>ANALISTA PRO Live</b> (.apk) — só Android.</li><li>Abra o arquivo no celular. Se aparecer o aviso, toque em <b>Configurações → Permitir desta fonte</b>.</li><li>Toque em <b>Instalar</b>, abra o app e entre com a <b>mesma conta Google</b>.</li><li>Volte ao ANALISTA PRO, aba <b>🔴 Ao vivo</b>, e toque em <b>TRANSMITIR AGORA</b>.</li></ol></section>
+    <ol id="passosApk"><li><a href="https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/live-2.0.2/Analista-Pro-Live.apk">Baixar APK Live para Android · teste</a>. Apenas organizadores autorizados podem transmitir.</li><li>Abra o arquivo no celular. Se aparecer o aviso, toque em <b>Configurações → Permitir desta fonte</b>.</li><li>Toque em <b>Instalar</b>, abra o app e entre com a <b>mesma conta Google</b>.</li><li>Volte ao ANALISTA PRO, aba <b>🔴 Ao vivo</b>, e toque em <b>TRANSMITIR AGORA</b>.</li></ol></section>
   <section id="tLogin" class="card" hidden><button id="entrar" type="button">Entrar com Google</button></section>
   <section id="tSem" class="card" hidden><h2 id="semT">Sem permissão</h2><p id="semM">Esta conta não está aprovada para transmitir. Peça permissão no painel do ANALISTA PRO.</p>
     <button id="sair" type="button">Sair e trocar de conta</button></section>
@@ -75,37 +75,57 @@ const QS = new URLSearchParams(location.search), CAMP_URL = (QS.get('camp') || '
 const aviso = (t) => { $('aviso').textContent = t || ''; };
 const tela = (q) => ['tCel', 'tLogin', 'tSem', 'tLive'].forEach((k) => { $(k).hidden = k !== q; });
 const hms = (s) => [s / 3600, s / 60 % 60, s % 60].map((x) => String(Math.floor(x)).padStart(2, '0')).join(':');
-const MOTIVO = { suspenso: 'Sua live foi suspensa pelo ANALISTA PRO.', banido: 'Esta conta não pode mais transmitir.', encerrada_pelo_admin: 'O ANALISTA PRO encerrou esta live.',
+const MOTIVO = { sem_video: "A captura deixou de entregar vídeo.", suspenso: 'Sua live foi suspensa pelo ANALISTA PRO.', banido: 'Esta conta não pode mais transmitir.', encerrada_pelo_admin: 'O ANALISTA PRO encerrou esta live.',
   parado_pelo_admin: 'O ANALISTA PRO encerrou todas as lives.', duracao_max: 'A live chegou ao tempo máximo (4 h).', sem_internet: 'Transmissão encerrada: sem internet por 60 s.', parou: 'Transmissão encerrada.' };
 
+let sessao = null, autorizado = "", donoApp = false;
 if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) tela('tCel');
-else auth.onAuthStateChanged((u) => { if (!u || u.isAnonymous) return tela('tLogin'); confere(u); });
+else auth.onAuthStateChanged((u) => { if (desTr) { desTr(); desTr = null; }
+  if (sessao) encerra('parou');
+  donoApp = false; autorizado = ''; campIds = []; tela('tLogin'); if (u && !u.isAnonymous) confere(u); });
 $('entrar').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => aviso(e.code==='auth/unauthorized-domain' ? 'Domínio sem autorização no Firebase. Informe ao administrador o endereço '+location.hostname : 'Confira a conexão e permita a janela de login do Google.'));
-$('sair').onclick = () => auth.signOut();
+$('sair').onclick = async () => { if (sessao) await encerra('parou'); await auth.signOut(); };
 document.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { if (noAr) return; qual = b.dataset.q; document.querySelectorAll('[data-q]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
 
 /* Só transmissor aprovado (liveTransmissores/{uid}, escrito só pelo super admin). As regras conferem de novo em cada escrita. */
 /* v12.18.1: o dono do app (quem as regras deixam listar liveTransmissores) transmite sem pedido e sem limite por organizador. */
+function aprovado(t) {
+  return t?.status === 'aprovado' && typeof t.aceiteEm?.toMillis === 'function';
+}
 async function confere(u) {
   if (desTr) desTr();
-  const dono = await db.collection('liveTransmissores').limit(1).get().then(() => true, () => false);
-  if (dono) { limOrg = 0; if ($('tLive').hidden) { tela('tLive'); campeonatos(u.uid); } return; }
-  desTr = db.collection('liveTransmissores').doc(u.uid).onSnapshot((d) => {
+  const dono = await db.collection('liveTransmissores').limit(1).get({source:'server'}).then(() => true, () => false);
+  if (u.uid !== auth.currentUser?.uid) return;
+  donoApp = dono;
+  if (dono) {
+    autorizado = u.uid; limOrg = 0; tela('tLive'); campeonatos(u.uid);
+    return;
+  }
+  desTr = db.collection('liveTransmissores').doc(u.uid).onSnapshot({ includeMetadataChanges: true }, (d) => {
+    if (u.uid !== auth.currentUser?.uid) return;
+    autorizado = '';
+    if (d.metadata.fromCache || d.metadata.hasPendingWrites) {
+      if (sessao) encerra('suspenso');
+      tela('tSem'); $('semM').textContent = 'Conecte-se para confirmar a autorização.';
+      return;
+    }
     const t = d.exists ? d.data() : null; limOrg = t && t.limite > 0 ? t.limite : 0;
-    if (!t || t.status !== 'aprovado') {
-      if (noAr) encerra(t && t.status === 'banido' ? 'banido' : 'suspenso');
+    if (!aprovado(t)) {
+      if (sessao) encerra(t && t.status === 'banido' ? 'banido' : 'suspenso');
       tela('tSem'); $('semT').textContent = t && t.status === 'suspenso' ? 'Live suspensa' : 'Sem permissão';
       $('semM').textContent = t && t.status !== 'aprovado' ? (MOTIVO[t.status] || '') + ' ' + (t.motivo || '') : 'Esta conta não está aprovada para transmitir. Peça permissão no painel do ANALISTA PRO.';
       return;
     }
+    autorizado = u.uid;
     if ($('tLive').hidden) { tela('tLive'); campeonatos(u.uid); }
-  }, () => tela('tSem'));
+  }, () => { if (auth.currentUser?.uid !== u.uid) return; autorizado = ''; encerra('suspenso'); tela('tSem'); });
 }
 async function campeonatos(uid) {
   const nomes = ['X-Treino Diário'], ids = ['pc-' + uid];
   try { const d = await db.collection('pcCheckin').doc('pc-' + uid).get(); const x = d.exists ? d.data() : {};
     if (x.treino) nomes[0] = x.treino; (x.checkins || []).forEach((c) => { if (c && c.k) { nomes.push(c.nome || c.k); ids.push('pc-' + uid + '__' + c.k); } }); } catch (e) {}
-  if (CAMP_URL.indexOf('pc-' + uid) === 0) { const i = ids.indexOf(CAMP_URL); if (i > 0) { ids.splice(i, 1); nomes.splice(i, 1); } if (i !== 0) { ids.unshift(CAMP_URL); nomes.unshift(NOME_URL || 'Modalidade aberta'); } }
+  if (auth.currentUser?.uid !== uid) return;
+  if (doDono(CAMP_URL, uid)) { const i = ids.indexOf(CAMP_URL); if (i > 0) { ids.splice(i, 1); nomes.splice(i, 1); } if (i !== 0) { ids.unshift(CAMP_URL); nomes.unshift(NOME_URL || 'Modalidade aberta'); } }
   campIds = ids; $('camp').innerHTML = nomes.map((n, i) => `<option value="${i}"></option>`).join('');
   [...$('camp').options].forEach((o, i) => { o.textContent = nomes[i]; });
 }
@@ -149,7 +169,28 @@ function preferH264(pc) {
     tr.setCodecPreferences(h.concat(cs.filter((c) => !/h264/i.test(c.mimeType)))); } catch (e) {}
 }
 function medeTelaHz() { return new Promise((ok) => { let n = 0, t0 = 0; const f = (t) => { if (!t0) t0 = t; n++; if (t - t0 < 700) return requestAnimationFrame(f); ok(Math.round((n - 1) * 1000 / (t - t0))); }; requestAnimationFrame(f); setTimeout(() => ok(60), 1500); }); }
-function contaQuadros() { const v = $('prev'); if (!v.requestVideoFrameCallback) return; const f = () => { quadros++; if (fluxo) v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }
+function doDono(camp, uid) {
+  const base = 'pc-' + uid;
+  return camp === base || (camp.startsWith(base + '__') && /^[A-Za-z0-9_-]{1,40}$/.test(camp.slice(base.length + 2)));
+}
+function contaQuadros(s) {
+  const v = $('prev');
+  if (!v.requestVideoFrameCallback) return;
+  const f = () => {
+    if (sessao !== s) return;
+    quadros++; s.quadro = Date.now(); v.requestVideoFrameCallback(f);
+  };
+  v.requestVideoFrameCallback(f);
+}
+function capturando(s) {
+  const track = s.track;
+  if (sessao !== s || autorizado !== s.uid || auth.currentUser?.uid !== s.uid || !track || track.readyState !== 'live' || !track.enabled || track.muted) return false;
+  // Em abas ocultas a prévia pode pausar. Aceitar também avanço dos contadores da captura.
+  const n = track.stats?.totalFrames ?? $('prev').getVideoPlaybackQuality?.()?.totalVideoFrames ?? 0;
+  if (n > s.frames) s.quadro = Date.now();
+  s.frames = n;
+  return s.quadro > 0 && Date.now() - s.quadro < 15000;
+}
 function razao120() {
   const n = Math.max(1, ativos() || peers.size);
   if (qual !== '1080p60' && qual !== '2160p60') return 'qualidade máxima escolhida abaixo de 1080p';
@@ -163,33 +204,66 @@ function razao120() {
 
 $('bt').onclick = () => (noAr ? encerra('parou') : comeca());
 async function comeca() {
-  const u = auth.currentUser; if (!u) return; $('bt').disabled = true; aviso('Medindo a sua internet…');
+  const u = auth.currentUser, camp = campIds[+$('camp').value] || '';
+  if (sessao || !u || autorizado !== u.uid || u.isAnonymous || !doDono(camp, u.uid)) return aviso('Selecione o seu campeonato.');
+  const s = sessao = { uid: u.uid, ref: db.collection('lives').doc(u.uid), quadro: 0, frames: 0,
+    dono: donoApp, inicio: null };
+  $('bt').disabled = true; aviso('Selecione a tela ou janela.');
   try {
-    upMbps = await medeUpload(u.uid); limite = calcLimite();
-    const cel = navigator.connection && navigator.connection.type === 'cellular' ? ' Use Wi-Fi para mais espectadores.' : '';
-    aviso(`Perfil ${qual === '2160p60' ? 'NITRO' : qual}: upload ${upMbps.toFixed(1)} Mbps → até ${limite} espectador(es). A qualidade será ajustada automaticamente. ${cel} Escolha a tela ou a janela do emulador…`);
-    if (qual === '2160p60' && upMbps * 750 < NIV['2160p60'].kbps) { aviso('Sua internet não aguenta 4K nem para 1 pessoa — usando 1080p60.'); qual = '1080p60'; }
-    [telaHz, h264] = await Promise.all([medeTelaHz(), temH264()]);
     const [w, h] = qual === '2160p60' ? [3840, 2160] : NIV[qual].h >= 1080 ? [1920, 1080] : NIV[qual].h >= 720 ? [1280, 720] : [854, 480];
-    fluxo = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: telaHz >= 110 && h >= 1080 ? 120 : 60 } }, audio: true, systemAudio: 'include', selfBrowserSurface: 'exclude' });
+    const captura = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: h >= 1080 ? 120 : 60 } }, audio: true, systemAudio: 'include', selfBrowserSurface: 'exclude' });
+    if (s !== sessao) { captura.getTracks().forEach(t => t.stop()); return; }
+    fluxo = captura; s.track = fluxo.getVideoTracks()[0];
+    s.track.onended = () => { if (s === sessao) encerra('parou'); };
+    $('prev').srcObject = fluxo;
+    s.frames = s.track.stats?.totalFrames ?? $('prev').getVideoPlaybackQuality?.()?.totalVideoFrames ?? 0;
+    contaQuadros(s);
+    s.timer = setTimeout(() => { if (sessao === s && !noAr) encerra('sem_video'); }, 30000);
+    aviso('Verificando vídeo e conexão…');
+    const dados = await Promise.all([medeTelaHz(), temH264(), medeUpload(u.uid)]);
+    if (s !== sessao) return;
+    [telaHz, h264, upMbps] = dados; limite = calcLimite();
+    aviso('Upload estimado em ' + upMbps.toFixed(1) + ' Mbps. Limite de ' + limite + ' espectadores.');
+    if (qual === '2160p60' && upMbps * 750 < NIV['2160p60'].kbps) { aviso('Sua internet não aguenta 4K nem para 1 pessoa — usando 1080p60.'); qual = '1080p60'; }
     capH = fluxo.getVideoTracks()[0].getSettings().height || h;
     if (qual === '2160p60' && capH < 2000) { aviso('Esta tela/janela não captura em 4K — usando 1080p60.'); qual = '1080p60'; }
-    capFps = 0; quadros = 0; encFraco = 0; degrau = 0; folga = 0; motivo120 = razao120(); atual = escolhe(); contaQuadros();
+    capFps = 0; quadros = 0; encFraco = 0; degrau = 0; folga = 0; motivo120 = razao120(); atual = escolhe();
     fluxo.getVideoTracks()[0].contentHint = 'motion';
-    fluxo.getVideoTracks()[0].onended = () => encerra('parou');
-    $('prev').srcObject = fluxo;
-    if (!fluxo.getAudioTracks().length) aviso('Sem som: na janela de compartilhar, marque "Compartilhar áudio". Seguindo só com imagem.');
-    // limpa conexões velhas de lives anteriores e liga a live (as regras só deixam se estiver aprovado)
-    const velhas = await db.collection('liveSinal').doc(u.uid).collection('espectadores').get(); velhas.forEach((d) => d.ref.delete().catch(() => {}));
-    const titulo = ($('titulo').value.trim() || 'X-Treino ao vivo').slice(0, 80), camp = campIds[+$('camp').value] || '';
-    await db.collection('lives').doc(u.uid).set({ status: 'live', titulo, campeonatoId: camp, inicio: FV.serverTimestamp() });
+    if (!fluxo.getAudioTracks().length) aviso('Sem áudio. Seguindo só com imagem.');
+    const titulo = ($('titulo').value.trim() || 'X-Treino ao vivo').slice(0, 80);
+    for (let i = 0; i < 80 && sessao === s && !capturando(s); i++) await new Promise(ok => setTimeout(ok, 100));
+    if (!capturando(s)) throw Error('Sem quadros de vídeo.');
+    await db.runTransaction(async tx => {
+      const d = await tx.get(s.ref), x = d.data();
+      if (!s.dono) {
+        const grant = await tx.get(db.collection('liveTransmissores').doc(u.uid));
+        if (!aprovado(grant.data())) throw Error('Sem autorização do administrador.');
+      }
+      if (x?.status === 'live' && Date.now() - x.inicio?.toMillis() < MAX_MS)
+        throw Error('Já existe uma transmissão ativa. Encerre a anterior no painel.');
+      if (!capturando(s)) throw Error('Captura interrompida.');
+      tx.set(s.ref, { status: 'live', titulo, campeonatoId: camp, inicio: FV.serverTimestamp() });
+    });
+    const publicado = (await s.ref.get({source:'server'})).data();
+    if (publicado?.status !== 'live' || publicado.campeonatoId !== camp || publicado.titulo !== titulo || !publicado.inicio)
+      throw Error('Não foi possível confirmar esta sessão.');
+    s.inicio = publicado.inicio;
+    if (s !== sessao) return despublica(s, 'parou');
+    if (!capturando(s)) return encerra('sem_video');
+    clearTimeout(s.timer);
     db.collection('liveLogs').add({ tipo: 'live_iniciada', alvo: u.uid, por: u.uid, detalhe: titulo, em: FV.serverTimestamp() }).catch(() => {});
     noAr = true; inicio = Date.now(); $('bt').textContent = '■ PARAR'; $('nMax').textContent = limite; $('bt').disabled = false;
-    desLive = db.collection('lives').doc(u.uid).onSnapshot((d) => { const x = d.data(); if (noAr && x && x.status === 'off') encerra(x.motivo || 'encerrada_pelo_admin', true); });
-    desCol = db.collection('liveSinal').doc(u.uid).collection('espectadores').onSnapshot((sn) => sn.docChanges().forEach((c) => sinal(c, u.uid)), () => {});
+    desLive = s.ref.onSnapshot({ includeMetadataChanges: true }, (d) => {
+      const x = d.data();
+      if (sessao === s && !d.metadata.fromCache && (!x || x.status !== 'live' || !s.inicio.isEqual(x.inicio))) encerra(x?.motivo || 'encerrada_pelo_admin', true);
+    }, () => { if (sessao === s) encerra('suspenso'); });
+    desCol = db.collection('liveSinal').doc(u.uid).collection('espectadores').onSnapshot((sn) => {
+      if (sessao === s) sn.docChanges().forEach((c) => sinal(c, u.uid));
+    }, () => { if (sessao === s) encerra('suspenso'); });
     rel = setInterval(relogio, 1000); monitor = setInterval(() => vigia(u.uid), 2000);
   } catch (e) {
-    $('bt').disabled = false; parar();
+    if (sessao !== s) return;
+    if (s.inicio) encerra('parou'); else parar();
     aviso(e && e.name === 'NotAllowedError' ? 'Você cancelou a escolha da tela.' : e && e.code === 'permission-denied' ? 'Sem permissão para transmitir.' : 'Não deu para começar: ' + (e && (e.message || e.code)));
   }
 }
@@ -199,7 +273,7 @@ async function sinal(c, uid) {
   if (c.type === 'removed') { fecha(id); return; }
   let p = peers.get(id);
   if (!p) {
-    if (x.offer || x.estado) return;                       // conexão antiga já atendida
+    if (x.offer || x.estado || !x.v || !x.criadoEm?.toMillis || x.criadoEm.toMillis() < sessao.inicio.toMillis()) return;                       // conexão antiga já atendida
     if (peers.size >= limite) { ref.update({ estado: 'cheia', vistoT: FV.serverTimestamp() }).catch(() => {}); return; }
     const pc = new RTCPeerConnection({ iceServers: ICE, bundlePolicy: 'max-bundle' });
     p = { pc, ref, ok: false, visto: Date.now(), resp: false, desde: Date.now(), hz: Math.min(240, Math.max(24, +x.hz || 60)) }; peers.set(id, p);
@@ -218,6 +292,7 @@ async function sinal(c, uid) {
 function fecha(id) { const p = peers.get(id); if (!p) return; peers.delete(id); try { p.pc.close(); } catch (e) {} conta(); }
 function conta() { $('nEsp').textContent = ativos(); }
 function relogio() {
+  if (!sessao || !capturando(sessao)) return encerra('sem_video');
   const t = Date.now() - inicio; $('nTempo').textContent = hms(t / 1000);
   if (t >= MAX_MS) encerra('duracao_max'); else if (t >= AVISO_MS && t < AVISO_MS + 1000) aviso('A live encerra sozinha em 15 min (limite de 4 h).');
 }
@@ -232,7 +307,7 @@ async function vigia(uid) {
         if (r.type === 'outbound-rtp' && r.kind !== 'audio') { bytes += r.bytesSent || 0; f = r.framesPerSecond || 0; } else if (r.type === 'outbound-rtp') bytes += r.bytesSent || 0;
         if (r.type === 'remote-inbound-rtp' && r.kind === 'video' && r.fractionLost != null) perda = r.fractionLost;
         if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded' && r.availableOutgoingBitrate != null) banda = r.availableOutgoingBitrate; });
-      if (p.ok && f) { fpsSoma += f; fpsN++; if (nivelPara(p).fps >= 100) { em120++; fps120 += f; } }
+      if (p.ok && f) { if (sessao && peers.get(id) === p) sessao.quadro = Date.now(); fpsSoma += f; fpsN++; if (nivelPara(p).fps >= 100) { em120++; fps120 += f; } }
       // banda estimada pelo WebRTC abaixo de 80% do pedido, ou mais de 5% de pacotes perdidos = internet apertada (só depois de 20 s de conexão)
       if (p.ok && Date.now() - p.desde > 20e3) { vivos++; if ((banda != null && banda < nivelPara(p).kbps * 1000 * 0.8) || perda > 0.05) aperto++; }
     } catch (e) {}
@@ -252,21 +327,29 @@ async function vigia(uid) {
   else if (offlineDesde) { offlineDesde = 0; aviso(''); }
 }
 function parar() {
+  clearTimeout(sessao?.timer); sessao = null; $('bt').disabled = false; offlineDesde = 0;
   clearInterval(rel); clearInterval(monitor); rel = monitor = 0;
   if (desCol) { desCol(); desCol = null; } if (desLive) { desLive(); desLive = null; }
   peers.forEach((p, id) => { try { p.pc.close(); } catch (e) {} p.ref.delete().catch(() => {}); }); peers.clear();
   if (fluxo) { fluxo.getTracks().forEach((t) => t.stop()); fluxo = null; } $('prev').srcObject = null;
   noAr = false; ultT = 0; $('bt').textContent = '🔴 TRANSMITIR'; conta();
 }
+async function despublica(s, motivo) {
+  await db.runTransaction(async tx => {
+    const x = (await tx.get(s.ref)).data();
+    if (x?.status === 'live' && s.inicio.isEqual(x.inicio)) tx.update(s.ref, { status: 'off', fim: FV.serverTimestamp(), motivo });
+  }).catch(() => {});
+}
 async function encerra(motivo, jaOff) {
-  if (!noAr) return; const u = auth.currentUser; parar(); aviso(MOTIVO[motivo] || 'Transmissão encerrada.');
-  if (!u) return;
-  if (!jaOff) await db.collection('lives').doc(u.uid).update({ status: 'off', fim: FV.serverTimestamp(), motivo }).catch(() => {});
-  db.collection('liveSinal').doc(u.uid).collection('espectadores').get().then((sn) => sn.forEach((d) => d.ref.delete().catch(() => {}))).catch(() => {});
+  const s = sessao, u = auth.currentUser;
+  if (!s) return;
+  parar(); aviso(MOTIVO[motivo] || 'Transmissão encerrada.');
+  if (!u || u.uid !== s.uid || !s.inicio) return;
+  if (!jaOff) await despublica(s, motivo);
   db.collection('liveLogs').add({ tipo: 'live_encerrada', alvo: u.uid, por: u.uid, detalhe: motivo, em: FV.serverTimestamp() }).catch(() => {});
 }
 addEventListener('beforeunload', (e) => { if (noAr) { e.preventDefault(); e.returnValue = ''; } });
-addEventListener('pagehide', () => { if (noAr) encerra('parou'); });
+addEventListener('pagehide', () => { if (sessao) encerra('parou'); });
 window.__APLiveT = { estado: () => ({ noAr, limite, upMbps, qual, atual, fpsEnv, capFps, telaHz, motivo120, aviso4k, h264, peers: peers.size, ativos: ativos() }), setUp: (m) => { upMbps = m; limite = calcLimite(); $('nMax').textContent = limite; }, setLimite: (n) => { limite = n; } };
 </script>
 </body>
