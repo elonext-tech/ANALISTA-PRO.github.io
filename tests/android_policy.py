@@ -80,8 +80,10 @@ def check_apk(path, code=None, *, live=False):
         raise SystemExit("SDK ou variante divergente")
     import zipfile
     with zipfile.ZipFile(path) as apk:
-        if "lib/arm64-v8a/libjingle_peerconnection_so.so" not in apk.namelist():
-            raise SystemExit("WebRTC ARM64 ausente")
+        if any("libjingle_peerconnection" in name for name in apk.namelist()):
+            raise SystemExit("WebRTC do transmissor presente no APK público")
+    if "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" in manifest:
+        raise SystemExit("Captura de tela presente no APK público")
     resources = query("aapt", "dump", "--values", "resources")
     clients = re.findall(r':string/google_web_client_id: t=[^\n]+\n\s+\(string\d*\) "([^"]+)"', resources)
     if len(clients) != 1:
@@ -93,25 +95,9 @@ if __name__ == "__main__":
     if len(sys.argv) == 1:
         check_navigation()
         workflow = Path(".github/workflows/apk.yml").read_text()
-        assert "new Intent(MainActivity.this, LiveActivity.class)" in workflow
-        assert '.setPackage(Navigation.LIVE_PACKAGE)' not in workflow
-        assert 'android:name=".LiveService" android:exported="false"' in workflow
-        assert 'android:foregroundServiceType="mediaProjection"' in workflow
-        src = Path('live-android/LiveService.java').read_text()
-        owns = src[src.index('static boolean owns('):].split('\n    }',1)[0] + '}'
-        with tempfile.TemporaryDirectory() as tmp:
-            Path(tmp,'Owner.java').write_text('class Owner { ' + owns + """
-                public static void main(String[] args) {
-                    assert owns("abc","pc-abc");
-                    assert owns("abc","pc-abc__liga");
-                    assert !owns("abc","pc-abcd");
-                    assert !owns("abc","pc-abc__");
-                    assert !owns("abc","pc-abc__a/b");
-                    assert !owns("abc","pc-abc__" + "x".repeat(41));
-                    assert !owns(null,"pc-abc");
-                }
-            }""")
-            subprocess.run(["java", "-ea", "Owner.java"], cwd=tmp, check=True)
+        assert "live-android/" not in workflow and "LiveService" not in workflow
+        if LIVE_SHA1 not in Path(".github/workflows/apk.yml").read_text():
+            raise SystemExit("O aplicativo precisa conferir o certificado do transmissor.")
     elif sys.argv[1:] == ["--oauth-env"]:
         check_client(os.environ.get("GOOGLE_WEB_CLIENT_ID", ""))
     elif len(sys.argv) == 3 and sys.argv[1] == "--live":

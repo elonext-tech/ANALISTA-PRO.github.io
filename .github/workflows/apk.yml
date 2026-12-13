@@ -138,21 +138,12 @@ jobs:
           }
 
           dependencies {
-              implementation 'io.github.webrtc-sdk:android:125.6422.07'
-              implementation 'com.google.firebase:firebase-auth:23.1.0'
-              implementation 'com.google.firebase:firebase-firestore:25.1.1'
               implementation 'com.google.android.gms:play-services-auth:21.3.0'
           }
           EOF
 
-          cp live-android/*.java androidapk/app/src/main/java/com/analistapro/app/
-          FIREBASE_KEY=$(grep -oE 'AIza[A-Za-z0-9_-]{35}' transmitir.html | head -1)
-          test -n "$FIREBASE_KEY"
           cat > androidapk/app/src/main/res/values/strings.xml <<EOF
           <resources>
-              <string name="google_api_key">${FIREBASE_KEY}</string>
-              <string name="google_app_id">1:1057472479988:android:0cc2857dc3807a071554a1</string>
-              <string name="project_id">analista-ff</string>
               <string name="app_name">ANALISTA PRO</string>
               <string name="google_web_client_id">${GOOGLE_WEB_CLIENT_ID}</string>
           </resources>
@@ -165,10 +156,9 @@ jobs:
               <uses-permission
                   android:name="android.permission.INTERNET"/>
 
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <queries>
+                  <package android:name="com.analistapro.live" />
+              </queries>
 
               <application
                   android:label="@string/app_name"
@@ -178,10 +168,6 @@ jobs:
                   android:usesCleartextTraffic="false"
                   android:allowBackup="false">
 
-                  <activity android:name=".LiveActivity" android:exported="false"
-                      android:configChanges="orientation|screenSize|keyboardHidden"/>
-                  <service android:name=".LiveService" android:exported="false"
-                      android:foregroundServiceType="mediaProjection" android:stopWithTask="true"/>
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -269,6 +255,27 @@ jobs:
 
               private static final int GOOGLE_REQUEST = 7101;
 
+              // Compare the transmitter's signing certificate with its Android OAuth registration.
+              @SuppressWarnings("deprecation")
+              private boolean transmissorOficial() throws Exception {
+                  android.content.pm.PackageManager pm = getPackageManager();
+                  android.content.pm.Signature[] signers;
+                  if (android.os.Build.VERSION.SDK_INT >= 28) {
+                      android.content.pm.PackageInfo info = pm.getPackageInfo(
+                          Navigation.LIVE_PACKAGE, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+                      signers = info.signingInfo.getApkContentsSigners();
+                  } else {
+                      signers = pm.getPackageInfo(Navigation.LIVE_PACKAGE,
+                          android.content.pm.PackageManager.GET_SIGNATURES).signatures;
+                  }
+                  if (signers == null || signers.length != 1) return false;
+                  byte[] digest = java.security.MessageDigest.getInstance("SHA-1")
+                      .digest(signers[0].toByteArray());
+                  StringBuilder hex = new StringBuilder();
+                  for (byte b : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
+                  return "1cb34f45417a33e24c20955fece725f4b0f71ec5".equals(hex.toString());
+              }
+
               private WebView web;
               private GoogleSignInClient googleClient;
 
@@ -336,8 +343,17 @@ jobs:
                           String live = Navigation.live(target);
                           if (live != null) {
                               if (!request.hasGesture()) return true;
-                              startActivity(new Intent(MainActivity.this, LiveActivity.class)
-                                  .setData(Uri.parse(live)));
+                              try {
+                                  if (!transmissorOficial()) {
+                                      mostrarErro("O certificado do transmissor não corresponde ao oficial.");
+                                      return true;
+                                  }
+                                  startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(live))
+                                      .addCategory(Intent.CATEGORY_BROWSABLE)
+                                      .setPackage(Navigation.LIVE_PACKAGE));
+                              } catch (Exception e) {
+                                  view.loadUrl(Navigation.FALLBACK);
+                              }
                               return true;
                           }
                           if (Navigation.https(Navigation.parse(target))) {
@@ -568,7 +584,6 @@ jobs:
           retention-days: 1
 
   assinar:
-    if: github.ref == 'refs/heads/main'
     needs: gerar-apk
     runs-on: ubuntu-latest
     timeout-minutes: 10
