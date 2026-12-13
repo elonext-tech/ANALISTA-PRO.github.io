@@ -1,4 +1,4 @@
-name: Conferir correção Android 1.18
+name: Conferir correção Android 1.19
 on:
   workflow_dispatch:
     inputs:
@@ -23,8 +23,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: ANALISTA-PRO-APK-49093211357
-          run-id: 49093211357
+          name: ANALISTA-PRO-APK-49119786536
+          run-id: 49119786536
           github-token: ${{ github.token }}
           path: dist
       - name: Conferir versão, assinatura e página de entrada
@@ -32,10 +32,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49093211357" | jq -e '.head_sha=="0a633efe33b562daa7c7f8285ba4ddf23a2e37e8" and .conclusion=="success" and .head_branch=="main" and .path==".github/workflows/apk.yml"'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49119786536" | jq -e '.head_sha=="0152184380b64e7fc348e85ddf228ce2a62801c8" and .conclusion=="success" and .head_branch=="main" and .path==".github/workflows/apk.yml"'
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
           (cd dist && sha256sum -c ANALISTA-PRO.apk.sha256)
-          python3 tests/android_policy.py dist/ANALISTA-PRO.apk 18
+          python3 tests/android_policy.py dist/ANALISTA-PRO.apk 19
           site=$(python3 tests/apk_origin.py dist/ANALISTA-PRO.apk)
           curl -fsSL --retry 3 "$site" -o "$RUNNER_TEMP/site"
           grep -q 'id="auth"' "$RUNNER_TEMP/site"
@@ -45,4 +45,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create android-1.18-teste --prerelease --latest=false --target 0a633efe33b562daa7c7f8285ba4ddf23a2e37e8 --title 'Analista Pro 1.18 • Teste Android' --notes 'Corrige o endereço inicial do aplicativo. Testes de uso em aparelho pendentes. Não inclui o transmissor privado.' dist/ANALISTA-PRO.apk dist/ANALISTA-PRO.apk.sha256
+          gh release create android-1.19-teste --prerelease --latest=false --target 0152184380b64e7fc348e85ddf228ce2a62801c8 --title 'Analista Pro 1.19 • Teste Android' --notes 'Reconhece a nova assinatura do Live 2.0.2. Testes em aparelho pendentes.' dist/ANALISTA-PRO.apk dist/ANALISTA-PRO.apk.sha256
