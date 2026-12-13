@@ -1,7 +1,7 @@
 name: Verificar download público
 on:
   push:
-    branches: [correcao/download-publico]
+    branches: [check/apks]
   workflow_dispatch:
   page_build:
 permissions:
@@ -17,6 +17,7 @@ jobs:
       - name: Abrir site e baixar APK sem login
         run: |
           set -euo pipefail
+          trap 'echo "::error::Linha $LINENO - $BASH_COMMAND"' ERR
           site=https://elonext-tech.github.io/ANALISTA-PRO.github.io/
           curl -fsSL --retry 3 "$site" -o site.html
           grep -q 'id="downloadApkBtn"' site.html
@@ -33,6 +34,7 @@ jobs:
       - name: Baixar e validar o transmissor público
         run: |
           set -euo pipefail
+          trap 'echo "::error::Linha $LINENO - $BASH_COMMAND"' ERR
           url=https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/live-2.0.2/Analista-Pro-Live.apk
           grep -Fq "$url" site.html
           grep -Fq "$url" transmitir.html
