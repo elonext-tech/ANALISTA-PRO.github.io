@@ -6,12 +6,12 @@
 <!-- INDEX_13 |Download direto do APK; preservar Firebase e modulos --><script>(function(){try{var q=new URLSearchParams(location.search),l=q.get('live');if(l&&!q.get('camp')&&/^[A-Za-z0-9_-]{4,90}$/.test(l)){q.set('camp',l);history.replaceState(null,'',location.pathname+'?'+q.toString()+location.hash)}}catch(e){}})();</script><script>window.AP_ANDROID_WEBVIEW=/Android/i.test(navigator.userAgent||'') && (/(?:; wv\)|\bwv\b|Version\/[\d.]+.*Chrome\/[\d.]+)/i.test(navigator.userAgent||'') || /AnalistaProNative\/1/.test(navigator.userAgent||''));</script>
 
 <!-- ANALISTA PRO: versão para regras Firestore V7, link público e tabela fixa --><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>ANALISTA PRO | Campeonatos e Análises de Free Fire</title><meta content="#111827" name="theme-color"/><meta content="yes" name="mobile-web-app-capable"/><meta content="yes" name="apple-mobile-web-app-capable"/><meta content="black-translucent" name="apple-mobile-web-app-status-bar-style"/><meta content="Analista FF" name="apple-mobile-web-app-title"/><meta content="ANALISTA PRO: aplicativo para campeonatos de Free Fire, gerenciamento de equipes, pontuação, tabelas, análises de jogadores e resultados de partidas." name="description"/><meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://oanalistapro.github.io/ANALISTA-PRO.github.io/">
+<link rel="canonical" href="https://elonext-tech.github.io/ANALISTA-PRO.github.io/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ANALISTA PRO">
 <meta property="og:title" content="ANALISTA PRO | Campeonatos e Análises de Free Fire">
 <meta property="og:description" content="Gerencie campeonatos, equipes, pontuação e análises de jogadores de Free Fire no ANALISTA PRO.">
-<meta property="og:url" content="https://oanalistapro.github.io/ANALISTA-PRO.github.io/">
+<meta property="og:url" content="https://elonext-tech.github.io/ANALISTA-PRO.github.io/">
 <link rel="manifest" href="./manifest.webmanifest"><meta name="application-name" content="ANALISTA PRO"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png">
 
 
@@ -1282,10 +1282,6 @@ if(++tries<20)setTimeout(wait,500);
 }
 });
 $id('adminNav').addEventListener('click',()=>setTimeout(()=>{if(adm()){watchAdmin();refresh()}},150));
-})();</script><script id="ff-firestore-rules-v5">(()=>{
-const rules="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    function logged() { return request.auth != null; }\n    function mine(uid) { return logged() && request.auth.uid == uid; }\n    // ADM principal: UID da conta Firebase Auth, nao email digitado no navegador.\n    function adm() { return logged() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }\n    match /admins/{uid} {\n      allow get: if mine(uid) || adm();\n      allow list, write: if false;\n    }\n    match /users/{uid} {\n      allow get: if mine(uid) || adm();\n      allow list: if adm();\n      allow create: if mine(uid) && request.resource.data.email == request.auth.token.email\n        && request.resource.data.keys().hasOnly(['email','name','createdAt','lastLoginAt']);\n      allow update: if adm() || (mine(uid) && (\n        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt'])\n        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['champCredits'])\n          && resource.data.get('champCredits', 0) is int\n          && resource.data.get('champCredits', 0) > 0\n          && request.resource.data.champCredits == resource.data.champCredits - 1)\n      ));\n      allow delete: if false;\n    }\n    match /visits/{id} {\n      allow create: if logged() && request.resource.data.uid == request.auth.uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.keys().hasOnly(['uid','email','at']);\n      allow get, list: if adm();\n      allow update, delete: if false;\n    }\n    match /admMessages/{id} {\n      allow create: if logged() && request.resource.data.uid == request.auth.uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.text is string\n        && request.resource.data.text.size() > 0\n        && request.resource.data.text.size() <= 3000\n        && request.resource.data.read == false\n        && request.resource.data.keys().hasOnly(['uid','email','text','read','createdAt']);\n      allow get, list: if adm();\n      allow update: if adm() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read','reply','repliedAt']);\n      allow delete: if false;\n    }\n    match /champRequests/{uid} {\n      allow get: if mine(uid) || adm();\n      allow list: if adm();\n      allow create: if mine(uid) && request.resource.data.uid == uid\n        && request.resource.data.email == request.auth.token.email\n        && request.resource.data.status == 'pending'\n        && request.resource.data.keys().hasOnly(['uid','email','status','createdAt']);\n      allow update: if adm() || (mine(uid)\n        && resource.data.status != 'pending'\n        && request.resource.data.uid == resource.data.uid\n        && request.resource.data.email == resource.data.email\n        && request.resource.data.status == 'pending'\n        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','createdAt','reviewedAt','reviewedBy']));\n      allow delete: if false;\n    }\n    match /appStates/{uid} {\n      allow read, create, update: if mine(uid);\n      allow delete: if false;\n    }\n  }\n}\n";
-const insert=()=>{const target=document.getElementById('proCentral');if(!target||document.getElementById('ffRulesPanel'))return;const d=document.createElement('div');d.id='ffRulesPanel';d.innerHTML='<b>🔐 Regras do Firestore — instalação necessária</b><p>O HTML não pode publicar regras de segurança sozinho. Se aparecer permission-denied, copie e publique as regras no Firebase Console → Firestore Database → Regras.</p><button type="button" id="ffCopyRules">📋 Copiar regras</button><details><summary>Ver código das regras</summary><textarea readonly id="ffRulesText"></textarea></details>';target.appendChild(d);d.querySelector('textarea').value=rules;d.querySelector('#ffCopyRules').onclick=async()=>{try{await navigator.clipboard.writeText(rules);(window.APUI?APUI.avisar:alert)('Regras copiadas! Cole e publique no Firebase Console.')}catch(e){d.querySelector('details').open=true;d.querySelector('textarea').select();(window.APUI?APUI.avisar:alert)('Selecione e copie o código exibido.')}};};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',insert);else insert();
 })();</script>
 
 <script id="install-v9">(function(){
@@ -1294,7 +1290,7 @@ const installButton=document.getElementById('installV9Button');
 const shareButton=document.getElementById('shareV9Button');
 const info=document.getElementById('installV9Info');
 let deferredPrompt=null;
-const site='https://oanalistapro.github.io/ANALISTA-PRO.github.io/';
+const site='https://elonext-tech.github.io/ANALISTA-PRO.github.io/';
 const installed=()=>window.matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
 function message(s){info.textContent=s;}
 function instructions(){
@@ -1362,7 +1358,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();</script>
 <script id="ap-download-direto-v13">(function(){
 'use strict';
-const APK='https://github.com/oanalistapro/ANALISTA-PRO.github.io/releases/download/analista-pro-android/ANALISTA-PRO.apk';
+const APK='https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest/download/ANALISTA-PRO.apk';
 function preparar(){
 const btn=document.getElementById('downloadApkBtn');
 const info=document.getElementById('downloadApkInfo');

@@ -37,3 +37,26 @@ ui-debug.log
 .DS_Store
 Thumbs.db
 desktop.ini
+# Políticas privadas e material de administração
+*.rules
+*.rules.*
+*.pass
+*.key
+*.pfx
+*.bundle
+*.har
+firebase-admin*.json
+# Exportações e arquivos privados de trabalho
+*.zip
+*.sqlite*
+*.db
+*.bak
+*.log.*
+*serviceAccount*.json
+*.p8
+*.mobileprovision
+*.gpg
+/relatorios/
+/private/
+/artifacts/
+/captures/

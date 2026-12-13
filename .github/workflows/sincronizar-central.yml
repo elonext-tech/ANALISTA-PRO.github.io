@@ -1,33 +1,41 @@
-
 name: Sincronizar ANALISTA PRO com CENTRAL ADM
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "*/30 * * * *"
+    inputs:
+      confirmar:
+        type: boolean
+        description: Autorizo atualizar usuários, solicitações e campeonatos na Central ADM
+        required: true
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: analista-central-sync
+  cancel-in-progress: false
+
 jobs:
   sincronizar:
+    if: >-
+      inputs.confirmar && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     steps:
-      - name: Baixar repositório
-        uses: actions/checkout@v4
-
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          node-version: "22"
-
-      - name: Instalar Firebase Admin
-        run: npm install --no-save firebase-admin@13
-
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Verificar a integração antes de acessar os bancos
+        run: node --test tests/central.test.cjs
+      - name: Instalar SDK administrativo
+        run: npm install --ignore-scripts --no-save --no-audit --no-fund firebase-admin@13.10.0
       - name: Sincronizar dados
         env:
           FIREBASE_ANALISTA_ADMIN: ${{ secrets.FIREBASE_ANALISTA_ADMIN }}
           FIREBASE_CENTRAL_ADMIN: ${{ secrets.FIREBASE_CENTRAL_ADMIN }}
-        run: node scripts/sincronizar-central.cjs
+        run: node scripts/sincronizar-central.cjs --confirmar
