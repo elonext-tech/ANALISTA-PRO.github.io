@@ -42,7 +42,7 @@ test('Android abre o Live com nome Unicode completo e sem parâmetros extras',()
  }
 });
 test('download público direto inclusive sem JavaScript e na página de recuperação',()=>{
- const url='https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/android-1.18-teste/ANALISTA-PRO.apk';
+ const url='https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/android-1.19-teste/ANALISTA-PRO.apk';
  assert.ok(html.includes('<a id="downloadApkBtn" href="'+url+'"'));
  assert.ok(fs.readFileSync('404.html','utf8').includes('href="'+url+'"'));
 });
