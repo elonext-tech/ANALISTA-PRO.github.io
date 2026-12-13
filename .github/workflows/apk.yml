@@ -269,11 +269,11 @@ jobs:
                           android.content.pm.PackageManager.GET_SIGNATURES).signatures;
                   }
                   if (signers == null || signers.length != 1) return false;
-                  byte[] digest = java.security.MessageDigest.getInstance("SHA-1")
+                  byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
                       .digest(signers[0].toByteArray());
                   StringBuilder hex = new StringBuilder();
                   for (byte b : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
-                  return "1cb34f45417a33e24c20955fece725f4b0f71ec5".equals(hex.toString());
+                  return "6aac28e4e21705d76440f6d418a76b0e4a6f39b892af5106d7a19d6ebcd49189".equals(hex.toString());
               }
 
               private WebView web;

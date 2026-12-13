@@ -67,3 +67,11 @@ A plataforma conta com uma Central ADM para gerenciar usuários, solicitações,
 O ANALISTA PRO é um projeto independente, desenvolvido para organizadores de campeonatos, equipes competitivas e jogadores que desejam acompanhar seus resultados de maneira profissional.
 
 **ANALISTA PRO — Organização, estratégia e evolução competitiva.**
+
+## Android e transmissão
+
+Na tela de entrada, **Baixar APK** instala o aplicativo principal. Em **Ao vivo**, **Baixar APK Live** instala o transmissor Android. O download é aberto. Para transmitir, entre com a conta do organizador autorizada pelo proprietário. A versão de teste 2.0.2 tem uma assinatura nova e não atualiza a instalação antiga diretamente.
+
+## Verificação local
+
+Execute `node --test tests/*.test.cjs` para validar as páginas e os estados de transmissão. Com JDK e Android SDK disponíveis, use `python3 tests/android_policy.py` e `python3 tests/android_policy.py --live caminho.apk` para conferir navegação e pacote.

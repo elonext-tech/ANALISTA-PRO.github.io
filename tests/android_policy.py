@@ -11,7 +11,8 @@ import textwrap
 # Public release 1.13, verified with apksigner and aapt.
 SIGNER = "32c81471cfbe6128ced10b9979f766967f20e27f46ec3d9a56ca722c1bbd485f"
 APP_SHA1 = "b8f4e1062f0aa923bff67d29a344b155bb0c772a"
-LIVE_SHA1 = "1cb34f45417a33e24c20955fece725f4b0f71ec5"
+LIVE_SHA256 = "6aac28e4e21705d76440f6d418a76b0e4a6f39b892af5106d7a19d6ebcd49189"
+LIVE_SHA1 = "f6c9f6ae1b58d14f0ff127123c2def1adacbe8fe"
 CLIENT = "ed5143e7f7331881b78da997a9d18cb30d4dce3f604b3cce5497dd23360001ec"
 
 
@@ -66,6 +67,7 @@ def check_apk(path, code=None, *, live=False):
     if re.findall(r"Signer #\d+ certificate SHA-1 digest: (\w+)", result) != [expected_sha1]:
         raise SystemExit("Certificado incompatível com o OAuth Android")
     if live:
+        assert "certificate SHA-256 digest: " + LIVE_SHA256 in result
         manifest = query("aapt", "dump", "badging")
         if not manifest.startswith("package: name='com.analistapro.live' ") or "application-debuggable" in manifest:
             raise SystemExit("Pacote ou variante incorreta do transmissor")
@@ -96,7 +98,7 @@ if __name__ == "__main__":
         check_navigation()
         workflow = Path(".github/workflows/apk.yml").read_text()
         assert "live-android/" not in workflow and "LiveService" not in workflow
-        if LIVE_SHA1 not in Path(".github/workflows/apk.yml").read_text():
+        if LIVE_SHA256 not in Path(".github/workflows/apk.yml").read_text():
             raise SystemExit("O aplicativo precisa conferir o certificado do transmissor.")
     elif sys.argv[1:] == ["--oauth-env"]:
         check_client(os.environ.get("GOOGLE_WEB_CLIENT_ID", ""))

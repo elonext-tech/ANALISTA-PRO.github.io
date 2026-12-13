@@ -30,3 +30,13 @@ jobs:
           head -1 info
           grep -q "package: name='com.analistapro.app' versionCode='18' versionName='1.18'" info
           "$tools/apksigner" verify --print-certs app.apk | grep -F '32c81471cfbe6128ced10b9979f766967f20e27f46ec3d9a56ca722c1bbd485f'
+      - name: Baixar e validar o transmissor público
+        run: |
+          set -euo pipefail
+          url=https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/download/live-2.0.2/Analista-Pro-Live.apk
+          grep -Fq "$url" site.html
+          grep -Fq "$url" transmitir.html
+          curl -fsSL --retry 3 "$url" -o live.apk
+          echo '1af74739b307ed4313ab6a20cf86bf182da7b4e720b11850e21528c49b5a01c8  live.apk' | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          ANDROID_BUILD_TOOLS=$(basename "$tools") python3 tests/android_policy.py --live live.apk
