@@ -41,4 +41,4 @@ jobs:
           curl -fsSL --retry 3 "$url" -o live.apk
           echo '1af74739b307ed4313ab6a20cf86bf182da7b4e720b11850e21528c49b5a01c8  live.apk' | sha256sum -c -
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          ANDROID_BUILD_TOOLS=$(basename "$tools") python3 tests/android_policy.py --live live.apk
+          ANDROID_BUILD_TOOLS=$(basename "$tools") python3 tests/android_policy.py --live live.apk 2>err || { tail -10 err | while read -r s; do echo "::error::$s"; done; exit 1; }
