@@ -31,3 +31,12 @@ test('login Android usa a integração nativa',async()=>{
 test('visitante preserva a opção de vincular conta',async()=>{
  const x=setup(false,true);await x.click();assert.equal(x.action(),'link');
 });
+test('Android abre o Live com nome Unicode completo e sem parâmetros extras',()=>{
+ const src=html.match(/function transmitir\(\)\{[^]*?intent:\/\/live\?[^]*?\nfunction clique\(/)[0].split('\nfunction clique(')[0];
+ for(const nome of ['a'.repeat(29)+'ç'.repeat(32),'🏆'.repeat(70)+' & #1','Liga & Série A']){
+  const location={href:origin+'/ANALISTA-PRO.github.io/'};
+  vm.runInNewContext(src+';transmitir()', {location,modo:()=>({camp:'pc-abc',nome}),navigator:{userAgent:'Android'},APK:'com.analistapro.live',setTimeout(){},usuario:()=>({uid:'abc'}),uidAt:'abc',me:{status:'aprovado'},ajudante:()=>false});
+  assert.ok(location.href.includes('#Intent;scheme=analistapro;package=com.analistapro.live;'));
+  assert.equal(location.href.split('#')[0],'intent://live?camp=pc-abc&nome='+encodeURIComponent(nome));
+ }
+});
