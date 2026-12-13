@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   gerar-apk:
-    if: inputs.canal == 'teste' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: inputs.canal == 'teste' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/teste/live-integrada') && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 35
 
@@ -138,12 +138,21 @@ jobs:
           }
 
           dependencies {
+              implementation 'io.github.webrtc-sdk:android:125.6422.07'
+              implementation 'com.google.firebase:firebase-auth:23.1.0'
+              implementation 'com.google.firebase:firebase-firestore:25.1.1'
               implementation 'com.google.android.gms:play-services-auth:21.3.0'
           }
           EOF
 
+          cp live-android/*.java androidapk/app/src/main/java/com/analistapro/app/
+          FIREBASE_KEY=$(grep -oE 'AIza[A-Za-z0-9_-]{35}' transmitir.html | head -1)
+          test -n "$FIREBASE_KEY"
           cat > androidapk/app/src/main/res/values/strings.xml <<EOF
           <resources>
+              <string name="google_api_key">${FIREBASE_KEY}</string>
+              <string name="google_app_id">1:1057472479988:android:0cc2857dc3807a071554a1</string>
+              <string name="project_id">analista-ff</string>
               <string name="app_name">ANALISTA PRO</string>
               <string name="google_web_client_id">${GOOGLE_WEB_CLIENT_ID}</string>
           </resources>
@@ -156,6 +165,9 @@ jobs:
               <uses-permission
                   android:name="android.permission.INTERNET"/>
 
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
               <queries>
                   <package android:name="com.analistapro.live" />
               </queries>
@@ -168,6 +180,10 @@ jobs:
                   android:usesCleartextTraffic="false"
                   android:allowBackup="false">
 
+                  <activity android:name=".LiveActivity" android:exported="false"
+                      android:configChanges="orientation|screenSize|keyboardHidden"/>
+                  <service android:name=".LiveService" android:exported="false"
+                      android:foregroundServiceType="mediaProjection" android:stopWithTask="true"/>
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -343,17 +359,8 @@ jobs:
                           String live = Navigation.live(target);
                           if (live != null) {
                               if (!request.hasGesture()) return true;
-                              try {
-                                  if (!transmissorOficial()) {
-                                      mostrarErro("O certificado do transmissor não corresponde ao oficial.");
-                                      return true;
-                                  }
-                                  startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(live))
-                                      .addCategory(Intent.CATEGORY_BROWSABLE)
-                                      .setPackage(Navigation.LIVE_PACKAGE));
-                              } catch (Exception e) {
-                                  view.loadUrl(Navigation.FALLBACK);
-                              }
+                              startActivity(new Intent(MainActivity.this, LiveActivity.class)
+                                  .setData(Uri.parse(live)));
                               return true;
                           }
                           if (Navigation.https(Navigation.parse(target))) {
@@ -584,6 +591,7 @@ jobs:
           retention-days: 1
 
   assinar:
+    if: github.ref == 'refs/heads/main'
     needs: gerar-apk
     runs-on: ubuntu-latest
     timeout-minutes: 10
