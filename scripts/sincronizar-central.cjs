@@ -1,32 +1,16 @@
+"use strict";
 
-const admin = require("firebase-admin");
+const { isDeepStrictEqual } = require("node:util");
 
-function credencial(nome) {
-  const valor = process.env[nome];
-  if (!valor) throw new Error("Secret ausente: " + nome);
-
+function credencial(valor, projeto) {
+  if (!valor) throw new Error("Credencial ausente.");
   const dados = JSON.parse(valor);
-
-  if (!dados.project_id ||
-      !dados.client_email ||
-      !dados.private_key) {
-    throw new Error("Credencial inválida: " + nome);
+  if (dados.project_id !== projeto || dados.type !== "service_account" ||
+      !dados.client_email || !dados.private_key) {
+    throw new Error("Credencial incompatível com o projeto.");
   }
-
-  return admin.credential.cert(dados);
+  return dados;
 }
-
-const origem = admin.initializeApp({
-  credential: credencial("FIREBASE_ANALISTA_ADMIN")
-}, "analista");
-
-const destino = admin.initializeApp({
-  credential: credencial("FIREBASE_CENTRAL_ADMIN")
-}, "central");
-
-const dbOrigem = origem.firestore();
-const dbDestino = destino.firestore();
-const serverTime = admin.firestore.FieldValue.serverTimestamp;
 
 function texto(v, max = 300) {
   return String(v ?? "").slice(0, max);
@@ -101,151 +85,136 @@ function equipesResumidas(dados) {
   });
 }
 
-async function buscarTudo(nome) {
-  const resultados = [];
-  let ultimo = null;
-
-  while (true) {
-    let consulta = dbOrigem
-      .collection(nome)
-      .orderBy(admin.firestore.FieldPath.documentId())
-      .limit(300);
-
-    if (ultimo) consulta = consulta.startAfter(ultimo);
-
-    const snap = await consulta.get();
-
-    if (snap.empty) break;
-
-    for (const d of snap.docs) {
-      resultados.push({ id: d.id, dados: d.data() });
+// Cada projeção limita os dados transferidos. As leituras continuam por documento.
+const fontes = {
+  users: {
+    destino: "portalUsers",
+    campos: ["name", "displayName", "email", "createdAt", "lastLoginAt"],
+    mapa(id, d) {
+      return ["analista_" + id, {
+        portal: "analista", sourceUid: id, provider: "firebase",
+        displayName: texto(d.name ?? d.displayName),
+        email: texto(d.email),
+        createdAt: dataSegura(d.createdAt),
+        lastLoginAt: dataSegura(d.lastLoginAt)
+      }];
     }
-
-    ultimo = snap.docs[snap.docs.length - 1];
-
-    if (snap.size < 300) break;
-  }
-
-  return resultados;
-}
-
-async function salvar(colecao, id, dados) {
-  await dbDestino.collection(colecao).doc(id).set({
-    ...dados,
-    syncedAt: serverTime()
-  }, { merge: true });
-}
-
-async function sincronizarUsuarios() {
-  const itens = await buscarTudo("users");
-
-  for (const { id, dados: d } of itens) {
-    await salvar("portalUsers", "analista_" + id, {
-      portal: "analista",
-      sourceUid: id,
-      displayName: texto(d.name ?? d.displayName ?? ""),
-      email: texto(d.email ?? ""),
-      provider: "firebase",
-      createdAt: dataSegura(d.createdAt),
-      lastLoginAt: dataSegura(d.lastLoginAt)
-    });
-  }
-
-  return itens.length;
-}
-
-async function sincronizarSolicitacoes() {
-  const itens = await buscarTudo("champRequests");
-
-  for (const { id, dados: d } of itens) {
-    await salvar("analistaRequests", id, {
-      portal: "analista",
-      sourceUid: id,
-      status: texto(d.status ?? "desconhecido", 50),
-      createdAt: dataSegura(d.createdAt),
-      reviewedAt: dataSegura(d.reviewedAt),
-      reviewedBy: texto(d.reviewedBy ?? "", 150)
-    });
-  }
-
-  return itens.length;
-}
-
-async function sincronizarCampeonatos() {
-  const colecoes = [
-    "pontoCorrido",
-    "publicChampionships"
-  ];
-
-  let total = 0;
-
-  for (const colecao of colecoes) {
-    const itens = await buscarTudo(colecao);
-
-    for (const { id, dados: d } of itens) {
-      const equipes = equipesResumidas(d);
-
-      await salvar(
-        "analistaChampionships",
-        colecao + "_" + id,
-        {
-          portal: "analista",
-          sourceCollection: colecao,
-          sourceId: id,
-          ownerUid: texto(
-            d.ownerUid ?? d.ownerId ?? id,
-            150
-          ),
-          title: texto(
-            d.title ?? d.name ?? d.nome ?? "",
-            200
-          ),
-          published: d.published === true,
-          status: texto(d.status ?? "", 50),
-          teamCount: equipes.length,
-          teams: equipes,
-          createdAt: dataSegura(d.createdAt)
-        }
-      );
-
-      total++;
+  },
+  champRequests: {
+    destino: "analistaRequests",
+    campos: ["status", "createdAt", "reviewedAt", "reviewedBy"],
+    mapa(id, d) {
+      return [id, {
+        portal: "analista", sourceUid: id,
+        status: texto(d.status ?? "desconhecido", 50),
+        createdAt: dataSegura(d.createdAt),
+        reviewedAt: dataSegura(d.reviewedAt),
+        reviewedBy: texto(d.reviewedBy, 150)
+      }];
     }
   }
+};
 
-  return total;
+for (const colecao of ["pontoCorrido", "publicChampionships"]) {
+  fontes[colecao] = {
+    destino: "analistaChampionships",
+    campos: ["teams", "equipes", "times", "ownerUid", "ownerId", "title",
+      "name", "nome", "published", "status", "createdAt"],
+    mapa(id, d) {
+      const teams = equipesResumidas(d);
+      return [colecao + "_" + id, {
+        portal: "analista", sourceCollection: colecao, sourceId: id,
+        ownerUid: texto(d.ownerUid ?? d.ownerId ?? id, 150),
+        title: texto(d.title ?? d.name ?? d.nome, 200),
+        published: d.published === true,
+        status: texto(d.status, 50),
+        teamCount: teams.length, teams, createdAt: dataSegura(d.createdAt)
+      }];
+    }
+  };
+}
+
+function igual(a, b) {
+  if (a instanceof Date && typeof b?.toDate === "function") return a.getTime() === b.toDate().getTime();
+  if (typeof a?.isEqual === "function") return a.isEqual(b);
+  return isDeepStrictEqual(a, b);
+}
+
+// Compara apenas os campos geridos aqui, preservando os demais e sem apagar registros.
+async function sincronizar(origem, destino, { documentId, serverTime }) {
+  let gravados = 0;
+  const totais = {};
+  const tamanho = 100;
+  for (const [nome, fonte] of Object.entries(fontes)) {
+    totais[nome] = 0;
+    let ultimo;
+    while (true) {
+      let consulta = origem.collection(nome).select(...fonte.campos)
+        .orderBy(documentId).limit(tamanho);
+      if (ultimo) consulta = consulta.startAfter(ultimo);
+      const { docs } = await consulta.get();
+      if (docs.length === 0) break;
+
+      const pagina = docs.map(doc => {
+        const [id, dados] = fonte.mapa(doc.id, doc.data());
+        return { ref: destino.collection(fonte.destino).doc(id), dados };
+      });
+      const anteriores = await destino.getAll(...pagina.map(item => item.ref),
+        { fieldMask: Object.keys(pagina[0].dados) });
+      const lote = destino.batch();
+      let novas = 0;
+      for (const [i, { ref, dados }] of pagina.entries()) {
+        const atual = anteriores[i].data();
+        if (atual && Object.keys(dados).every(k => igual(dados[k], atual[k]))) continue;
+        lote.set(ref, { ...dados, syncedAt: serverTime() }, { merge: true });
+        novas++;
+      }
+      if (novas) await lote.commit();
+      gravados += novas;
+      totais[nome] += docs.length;
+      if (docs.length < tamanho) break;
+      ultimo = docs[docs.length - 1];
+    }
+  }
+  // A marca de conclusão só é gravada depois de todos os lotes.
+  const resumo = {
+    portal: "analista", status: "connected",
+    usersCount: totais.users,
+    requestsCount: totais.champRequests,
+    championshipsCount: totais.pontoCorrido + totais.publicChampionships,
+    lastSync: serverTime()
+  };
+  await destino.collection("settings").doc("analistaSync").set(resumo, { merge: true });
+  return { totais, gravados };
 }
 
 async function executar() {
-  console.log("Iniciando sincronização ANALISTA PRO");
+  if (process.argv[2] !== "--confirmar") {
+    console.error("Sem confirmação. Sincronização cancelada antes de acessar o Firebase.");
+    process.exitCode = 1;
+    return;
+  }
+  const origem = credencial(process.env.FIREBASE_ANALISTA_ADMIN, "analista-ff");
+  const destino = credencial(process.env.FIREBASE_CENTRAL_ADMIN, "central-adm-f9b27");
+  const admin = require("firebase-admin");
+  const banco = (dados, nome) => admin.initializeApp({
+    credential: admin.credential.cert(dados), projectId: dados.project_id
+  }, nome).firestore();
 
-  const usuarios = await sincronizarUsuarios();
-  const solicitacoes = await sincronizarSolicitacoes();
-  const campeonatos = await sincronizarCampeonatos();
-
-  await dbDestino
-    .collection("settings")
-    .doc("analistaSync")
-    .set({
-      portal: "analista",
-      status: "connected",
-      usersCount: usuarios,
-      requestsCount: solicitacoes,
-      championshipsCount: campeonatos,
-      lastSync: serverTime()
-    }, { merge: true });
-
-  console.log(
-    "Sincronização concluída ***",
-    "usuários:", usuarios,
-    "solicitações:", solicitacoes,
-    "campeonatos:", campeonatos,
-    "***"
-  );
+  const resultado = await sincronizar(banco(origem, "analista"), banco(destino, "central"), {
+    documentId: admin.firestore.FieldPath.documentId(),
+    serverTime: () => admin.firestore.FieldValue.serverTimestamp()
+  });
+  console.log("Sincronização concluída", resultado);
 }
 
-executar()
-  .then(() => process.exit(0))
-  .catch(erro => {
-    console.error("ERRO:", erro);
-    process.exit(1);
+module.exports = { credencial, sincronizar };
+
+if (require.main === module) {
+  executar().catch(erro => {
+    // Evita publicar documentos, identificadores ou fragmentos de credenciais nos logs.
+    const codigo = Number.isInteger(erro.code) ? erro.code : "indisponível";
+    console.error("Falha na sincronização. Confira projetos, permissões e cotas. Código", codigo);
+    process.exitCode = 1;
   });
+}

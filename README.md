@@ -56,7 +56,7 @@ O ANALISTA PRO possui um sistema de liberação de recursos, incluindo integraç
 
 **Site oficial:**
 
-https://oanalistapro.github.io/ANALISTA-PRO.github.io/
+https://elonext-tech.github.io/ANALISTA-PRO.github.io/
 
 ## 👑 Administração
 
