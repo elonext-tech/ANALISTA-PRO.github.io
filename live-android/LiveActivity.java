@@ -79,6 +79,11 @@ public final class LiveActivity extends Activity {
         root.addView(action, -1, -2);
         label(root,"Voltar ao aplicativo",16).setOnClickListener(v -> finish());
         setContentView(scroll);
+        if (state == null && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},3);
+        }
     }
 
     private void fail(String reason) {

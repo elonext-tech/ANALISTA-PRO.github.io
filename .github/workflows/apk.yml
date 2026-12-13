@@ -25,7 +25,7 @@ permissions:
 
 jobs:
   gerar-apk:
-    if: inputs.canal == 'teste' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/teste/live-integrada') && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: inputs.canal == 'teste' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 35
 
@@ -168,9 +168,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-              <queries>
-                  <package android:name="com.analistapro.live" />
-              </queries>
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
               <application
                   android:label="@string/app_name"
@@ -270,27 +268,6 @@ jobs:
           public class MainActivity extends Activity {
 
               private static final int GOOGLE_REQUEST = 7101;
-
-              // Compare the transmitter's signing certificate with its Android OAuth registration.
-              @SuppressWarnings("deprecation")
-              private boolean transmissorOficial() throws Exception {
-                  android.content.pm.PackageManager pm = getPackageManager();
-                  android.content.pm.Signature[] signers;
-                  if (android.os.Build.VERSION.SDK_INT >= 28) {
-                      android.content.pm.PackageInfo info = pm.getPackageInfo(
-                          Navigation.LIVE_PACKAGE, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
-                      signers = info.signingInfo.getApkContentsSigners();
-                  } else {
-                      signers = pm.getPackageInfo(Navigation.LIVE_PACKAGE,
-                          android.content.pm.PackageManager.GET_SIGNATURES).signatures;
-                  }
-                  if (signers == null || signers.length != 1) return false;
-                  byte[] digest = java.security.MessageDigest.getInstance("SHA-1")
-                      .digest(signers[0].toByteArray());
-                  StringBuilder hex = new StringBuilder();
-                  for (byte b : digest) hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 255));
-                  return "1cb34f45417a33e24c20955fece725f4b0f71ec5".equals(hex.toString());
-              }
 
               private WebView web;
               private GoogleSignInClient googleClient;
