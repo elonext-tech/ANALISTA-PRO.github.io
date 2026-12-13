@@ -621,6 +621,7 @@ jobs:
       - name: Verificar APK e gerar hash
         run: |
           python3 tests/android_policy.py dist/ANALISTA-PRO.apk "$GITHUB_RUN_NUMBER"
+          python3 tests/apk_origin.py dist/ANALISTA-PRO.apk
           cd dist
           sha256sum ANALISTA-PRO.apk | tee ANALISTA-PRO.apk.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -668,6 +669,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
           echo "$DIGEST  dist/ANALISTA-PRO.apk" | sha256sum -c -
           python3 tests/android_policy.py dist/ANALISTA-PRO.apk "$(cat "$RUNNER_TEMP/code")"
+          python3 tests/apk_origin.py dist/ANALISTA-PRO.apk
           cd dist
           sha256sum ANALISTA-PRO.apk > ANALISTA-PRO.apk.sha256
       - name: Publicar versão única sem substituir versões anteriores

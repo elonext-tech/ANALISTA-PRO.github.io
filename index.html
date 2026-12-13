@@ -6945,7 +6945,7 @@ var t=0;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=0;
 (function liga(n){try{if(window.firebase&&firebase.apps&&firebase.apps.length){firebase.auth().onAuthStateChanged(function(){desenha()});desenha();return}}catch(e){}if((n||0)<80)setTimeout(function(){liga((n||0)+1)},250)})();
 window.APLive={_estado:function(){return{dono:dono,estado:estado,aberto:!!player}}};
 })();</script>
-<style id="ap-css-96">#apx-live-tab{position:relative}.aplv-bd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#ff3b5c;color:#fff;font:800 12px Inter,system-ui,sans-serif;vertical-align:middle;box-sizing:border-box}#apx-live .aplv-org{max-width:none;margin:0 0 12px}#apx-live .aplv-st{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}#apx-live .aplv-st i{width:10px;height:10px;border-radius:50%;background:#5f7488;flex:none}#apx-live .aplv-st.on i{background:#ff3b5c}#apx-live button.aplv-tx{width:100%;min-height:64px;border:0;border-radius:13px;background:linear-gradient(90deg,#ff3b5c,#ff7a45);color:#fff;font:800 19px Inter,system-ui,sans-serif}#apx-live .aplv-it{border:1px solid #18c8ff33;border-radius:10px;padding:10px;margin:8px 0;background:#020b16}#apx-live .aplv-it p{margin:3px 0;font-size:13.5px}#apx-live .aplv-lim{display:flex;align-items:center;gap:6px;font-size:13px}#apx-live .aplv-lim input{width:84px;min-height:46px;border-radius:10px;border:1px solid #18c8ff55;background:#071a2c;color:#fff;padding:0 10px;font:700 15px Inter,system-ui,sans-serif}#apx-live .aplv-av{border-color:#ffe66d88}#apx-live .aplv-av b{color:#ffe66d}#apx-live ol{margin:6px 0 0;padding-left:20px}#apx-live li{margin:3px 0}</style>
+<style id="ap-css-96">#apx-live-tab{position:relative}.aplv-bd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:#ff3b5c;color:#fff;font:800 12px Inter,system-ui,sans-serif;vertical-align:middle;box-sizing:border-box}#apx-live .aplv-org{max-width:none;margin:0 0 12px}#apx-live .aplv-st{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}#apx-live .aplv-st i{width:10px;height:10px;border-radius:50%;background:#5f7488;flex:none}#apx-live .aplv-st.on i{background:#ff3b5c}#apx-live a.aplv-tx{display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box}#apx-live .aplv-tx{width:100%;min-height:64px;border:0;border-radius:13px;background:linear-gradient(90deg,#ff3b5c,#ff7a45);color:#fff;font:800 19px Inter,system-ui,sans-serif}#apx-live .aplv-it{border:1px solid #18c8ff33;border-radius:10px;padding:10px;margin:8px 0;background:#020b16}#apx-live .aplv-it p{margin:3px 0;font-size:13.5px}#apx-live .aplv-lim{display:flex;align-items:center;gap:6px;font-size:13px}#apx-live .aplv-lim input{width:84px;min-height:46px;border-radius:10px;border:1px solid #18c8ff55;background:#071a2c;color:#fff;padding:0 10px;font:700 15px Inter,system-ui,sans-serif}#apx-live .aplv-av{border-color:#ffe66d88}#apx-live .aplv-av b{color:#ffe66d}#apx-live ol{margin:6px 0 0;padding-left:20px}#apx-live li{margin:3px 0}</style>
 <script id="ap-xlive-org">(function(){'use strict';
 var REGRAS=['Só transmitir partidas de Free Fire do seu próprio campeonato/X-Treino cadastrado no app.',
 'Proibido: conteúdo adulto, violência real, ódio, ofensas, golpe, divulgação de hack ou venda de contas, dados pessoais de qualquer pessoa (telefone, endereço, documentos) e conteúdo que não seja o jogo.',
@@ -6994,7 +6994,7 @@ function corpo(){
 if(!me)return'<div class="aplv-org"><p>Carregando a transmissão ao vivo…</p></div>';
 if(me.velhas)return'<div class="aplv-org aplv-av"><p><b>⚠️ Live ainda não ativada:</b> publique o firestore.rules (passo do PASSO-A-PASSO-LIVE).</p></div>';
 var m=modo(),pode=usuario()?.uid===uidAt&&!ajudante()&&(me.admin||me.status==='aprovado'),h='<div class="aplv-org"><p><b>🔴 Ao vivo — '+esc(m.nome)+'</b></p>'+status();
-if(pode)h+='<div class="aplv-ob"><button type="button" class="aplv-tx" data-a="tx">🔴 TRANSMITIR AGORA</button></div><div class="aplv-ob"><button type="button" data-a="ver">👁️ Ver como o público vê</button><button type="button" data-a="link">📋 Copiar link da live</button><button type="button" data-a="zap">📲 Enviar no WhatsApp</button>'+(/Android/i.test(navigator.userAgent)?'<button type="button" data-a="inst">📲 Instalar app de transmissão</button>':'')+'</div>';
+if(pode)h+='<div class="aplv-ob">'+(/Android/i.test(navigator.userAgent)?'<a class="aplv-tx" data-a="tx" href="'+esc(destinoLive(m))+'">🔴 TRANSMITIR AGORA</a>':'<button type="button" class="aplv-tx" data-a="tx">🔴 TRANSMITIR AGORA</button>')+'</div><div class="aplv-ob"><button type="button" data-a="ver">👁️ Ver como o público vê</button><button type="button" data-a="link">📋 Copiar link da live</button><button type="button" data-a="zap">📲 Enviar no WhatsApp</button>'+(/Android/i.test(navigator.userAgent)?'<button type="button" data-a="inst">📲 Instalar app de transmissão</button>':'')+'</div>';
 else if(me.status==='suspenso')h+='<p><b>⛔ Sua live está suspensa.</b> '+esc(me.motivo)+'</p>';
 else if(me.status==='banido')h+='<p><b>⛔ Sua conta não pode mais transmitir.</b> '+esc(me.motivo)+'</p>';
 else if(sol&&sol.status==='pendente')h+='<p><b>⏳ Pedido enviado.</b> Aguarde a análise do ANALISTA PRO.</p>';
@@ -7010,16 +7010,34 @@ var u=usuario(),ts=firebase.firestore.FieldValue.serverTimestamp();f.querySelect
 fs().collection('liveSolicitacoes').doc(u.uid).set({nome:v('nome'),campeonato:v('campeonato'),frequencia:fr,mediaEspectadores:mm,aceiteRegras:true,aceiteEm:ts,criadoEm:ts,status:'pendente'})
 .then(function(){formAb=false;pinta(true)}).catch(function(){e.textContent='Não foi possível enviar agora.';f.querySelector('[type=submit]').disabled=false})}
 function admin(){return import(new URL('live-admin.js?v='+V,location.href).href).then(function(m){m.iniciar({db:fs(),FV:firebase.firestore.FieldValue,uid:usuario().uid});return m})}
-function transmitir(){if(!usuario()||usuario().uid!==uidAt||me?.status!=='aprovado'||ajudante())return;var m=modo(),q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(Array.from(m.nome).slice(0,80).join("")),dir=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
-if(/Android/i.test(navigator.userAgent)){var fb=dir+'transmitir.html?instalar=1';
-location.href='intent://live?'+q+'#Intent;scheme=analistapro;package='+APK+';S.browser_fallback_url='+encodeURIComponent(fb)+';end';
-setTimeout(function(){if(!document.hidden){instalar=true;pinta(true)}},2500);return}
-if(/iPhone|iPad|Mobile/i.test(navigator.userAgent)){instalar=true;pinta(true);return}
-window.open(dir+'transmitir.html?'+q,'_blank','noopener')}
+function autorizadoLive(){
+ const u=usuario();
+ return !!u&&u.uid===uidAt&&me?.status==='aprovado'&&!ajudante();
+}
+function destinoLive(m){
+ const nome=Array.from(m.nome).slice(0,80).join('');
+ const q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(nome);
+ const page=new URL('transmitir.html',location.href);
+ if(!/Android/i.test(navigator.userAgent))return page.href+'?'+q;
+ page.search='?instalar=1';
+ return 'intent://live?'+q+'#Intent;scheme=analistapro;package='+APK+';S.browser_fallback_url='+encodeURIComponent(page.href)+';end';
+}
+function transmitir(ev,a){
+ if(!autorizadoLive()){ev.preventDefault();return}
+ const destino=destinoLive(modo());
+ if(/Android/i.test(navigator.userAgent)){
+  // O próprio toque abre o pacote escolhido, sem redirecionamento por temporizador.
+  a.setAttribute('href',destino);
+  return;
+ }
+ ev.preventDefault();
+ if(/iPhone|iPad|Mobile/i.test(navigator.userAgent)){instalar=true;pinta(true);return}
+ window.open(destino,'_blank','noopener');
+}
 function clique(ev){var a=ev.target.closest('[data-a]');if(!a)return;var k=a.getAttribute('data-a'),uid=a.getAttribute('data-u');
 if(k==='pedir'){formAb=true;pinta(true);var i=painel().querySelector('form input');if(i)i.focus()}
 else if(k==='cancela'){formAb=false;pinta(true)}
-else if(k==='tx')transmitir();
+else if(k==='tx')transmitir(ev,a);
 else if(k==='link'||k==='zap'){var w=k==='zap'?window.open('','_blank'):null;linkLive().then(function(l){
 if(w){w.location.href='https://wa.me/?text='+encodeURIComponent('🔴 Assista à live do '+modo().nome+' no ANALISTA PRO: '+l);return}
 (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(l):Promise.reject()).then(function(){aviso('Link da live copiado: '+l)},function(){prompt('Copie o link da live:',l)})},
