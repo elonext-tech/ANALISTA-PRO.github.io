@@ -66,6 +66,18 @@ button,[role=button],.nav button,a.button,summary,label[for]{touch-action:manipu
   <div class="apl-err"><b class="apBootErrMsg">Problema de conexão.</b><button type="button" class="apBootRetry">Tentar de novo</button><button type="button" class="apBootSkip apl-sec">Continuar com os dados deste aparelho</button></div></div>
  <div class="apl-dica"><small>DICA DO ANALISTA</small><span class="apBootTip"></span></div>
 </div>
+<script id="pc-public-table">
+  function pcPublicTable(data){
+    const allowed=['id','name','banner','posterBackground','start','end','teams','matches','manualTotals','manualPlayerKills','manualDays','scores','killPoint','themeColor','theme','schedule','seasons','activeSeasonId','mvps','activeMode','customModes','publicModes','published'];
+    const privateField=/^(?:email|phone|whatsapp|telefone|celular|zap|zapDono|grupo|contato|contatos|senha|password|token|codigo|codes|users|account|ownerUid|uid|priv|private|modeData|clientUpdatedAt|__proto__|constructor|prototype)$/i;
+    function clean(v){
+      if(Array.isArray(v))return v.map(clean);
+      if(!v||typeof v!=='object')return v;
+      return Object.fromEntries(Object.entries(v).filter(([k])=>!privateField.test(k)).map(([k,x])=>[k,clean(x)]));
+    }
+    return clean(Object.fromEntries(Object.entries(data).filter(([k])=>allowed.includes(k))));
+  }
+</script>
 <script id="ap-boot-js">(function(){
 var el=document.getElementById('apBoot');if(!el)return;
 if(/[?&](camp|jogador|checkin)=/.test(location.search)){el.parentNode.removeChild(el);return}
@@ -1900,10 +1912,11 @@ cache.set(val,result.url);obj[key]=result.url;
 await walk(state);
 return count;
 }
-async function persist(type='save'){
+async function persist(type='save',syncPublic=true){
+const initialUser=uid();
 state.clientUpdatedAt=Date.now();
 saveLocal();
-try{await pcMovePhotosToCloud();saveLocal();}
+try{await pcMovePhotosToCloud();if(uid()!==initialUser)return false;saveLocal();}
 catch(e){notice('Não foi possível enviar fotos à nuvem: '+(window.APErro?APErro(e):e.message)+'; os dados locais foram mantidos.');return false;}
 const u=uid();
 if(!u||!db()){notice('Salvo neste aparelho. Entre na conta para sincronizar.');return false;}
@@ -1918,17 +1931,18 @@ await db().collection('pontoCorrido').doc(u).set(record,{merge:false});
 }catch(e){notice('Salvo neste aparelho, mas não sincronizou: '+(window.APErro?APErro(e):(e.code||e.message)));return false;}
 notice('Configurações salvas no Firebase e neste aparelho.');
 try{
+if(syncPublic&&uid()===u){
 const publicRef=db().collection('publicChampionships').doc('pc-'+u);
 const published=await publicRef.get();
-if(published.exists && published.data()?.published===true){
-const payload=pcCleanFirestore(clone(state));
-payload.publicModes=pcCleanFirestore(pcPublicModes());
+if(uid()===u && published.exists && published.data()?.published===true){
+const payload=pcCleanFirestore(pcPublicTable({...state,publicModes:pcPublicModes()}));
 payload.ownerUid=u;payload.published=true;
 payload.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
 if(new Blob([JSON.stringify({...payload,updatedAt:null})]).size>850000)
 throw Error('As imagens deixam o documento público muito grande. Use links do ANALISTA CLOUD.');
 await publicRef.set(payload);
 notice('Configurações salvas e tabela pública atualizada.');
+}
 }
 }catch(e){notice('Configurações salvas no Firebase. A tabela pública não foi atualizada: '+(window.APErro?APErro(e):(e.code||e.message)));}
 try{await db().collection('appAudit').add({ownerUid:u,kind:'pontoCorrido',action:type,recordId:u,summary:state.name,createdAt:window.firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn('Auditoria opcional:',e)}
@@ -2125,8 +2139,8 @@ if(btn.isConnected){btn.dataset.busy='0';btn.disabled=false;btn.textContent=oldL
 }
 if(a==='publish'){
 if(!uid()||!db())return notice('Para gerar link público, publique o index no GitHub e entre com sua conta Firebase.');
-try{if(!(await persist('campeonato publicado')))return;const code='pc-'+uid();state.id=code;saveLocal();
-const publicData=pcCleanFirestore(clone(state));publicData.publicModes=pcCleanFirestore(pcPublicModes());publicData.ownerUid=uid();publicData.published=true;publicData.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
+const publisher=uid();try{if(!(await persist('campeonato publicado',false)))return;if(uid()!==publisher)return notice('Conta alterada. Abra o campeonato novamente.');const code='pc-'+publisher;state.id=code;saveLocal();
+const publicData=pcCleanFirestore(pcPublicTable({...state,publicModes:pcPublicModes()}));publicData.ownerUid=publisher;publicData.published=true;publicData.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
 const dataSize=new Blob([JSON.stringify({...publicData,updatedAt:null})]).size;
 if(dataSize>850000)return notice('Muitas fotos no campeonato. Reduza as imagens antes de publicar (limite de segurança: 850 KB).');
 await db().collection('publicChampionships').doc(code).set(publicData);
@@ -6735,7 +6749,7 @@ return db().collection('campOwners').where('owner','==',u).limit(1).get().then(f
 if(c||!cria)return c;c=novo();return db().collection('campOwners').doc(c).set({owner:u,em:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){return c})})
 .then(function(x){if(x)try{localStorage.setItem(K+u,x)}catch(e){}return x})}
 function espelha(u,c){return db().collection('publicChampionships').doc('pc-'+u).get().then(function(s){if(!s.exists)throw new Error('Publique o link fixo primeiro.');
-var d=s.data()||{};delete d.ownerUid;delete d.id;delete d.owner;d.published=d.published===true;d.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
+var d=pcPublicTable(s.data()||{});delete d.id;d.published=d.published===true;d.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
 return db().collection('campPub').doc(c).set(d)})}
 function link(c){var u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('camp',c);return u.toString()}
 function copiar(){var u=uid();if(!u||!db())return T('Entre na sua conta para criar o link curto.','aviso');
