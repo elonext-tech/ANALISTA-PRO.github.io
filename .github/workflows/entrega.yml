@@ -1,0 +1,25 @@
+name: Verificar Live 2.0.2
+on:
+  push:
+    branches: [entrega/live202]
+permissions:
+  contents: write
+jobs:
+  verificar:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=Analista-Pro-Live.apk
+          for id in d698c71354c95a95f3962ea7e973706cabd3d2d8 06a50c5e8aa1cab8ddfc9e57f97847cedb8aab00 15722cf0483c665d0cd1e942183235c7d1c0759d 6d9f753ae3d41482e782b7835a975d4cd8d251af 607f8f97ca4d1ab644af3201f4875a6a39c9a52b 838bf2caa4e550ac53b510c07aed74dd0a5a4ab7 edfdce9e36c0f4d4a3df43802c6338ebf4297a42 71c3745d28801d215092f865a52b5038effa326e 7baa3b3ae309900f998fc811858f28868fcbeac7 e937992c78830a64633828640caa413def423730 f455c41fa0149105d328042d45f009fc58ea3895 27ffd8cf971478c5eb171a61b7f09c0423f7f670; do
+            gh api "repos/$GITHUB_REPOSITORY/git/blobs/$id" --jq .content | base64 -d >> "$apk"
+          done
+          echo "1af74739b307ed4313ab6a20cf86bf182da7b4e720b11850e21528c49b5a01c8  $apk" | sha256sum -c -
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt" dump badging "$apk" > info
+          grep -F "package: name='com.analistapro.live' versionCode='1002'" info
+          "$tools/apksigner" verify --print-certs "$apk" | grep -F '6aac28e4e21705d76440f6d418a76b0e4a6f39b892af5106d7a19d6ebcd49189'
+          gh release create live-2.0.2 "$apk" -R "$GITHUB_REPOSITORY" --target main --prerelease --latest=false --title 'Analista Pro Live 2.0.2 • Teste Android' --notes 'Download público. A transmissão requer autorização do dono. Nova assinatura incompatível com a instalação anterior. Teste em aparelho pendente.'
