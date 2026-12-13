@@ -6899,11 +6899,11 @@ var k=id==='normal'?'':id.replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
 return{nome:(b?b.textContent.trim():'')||'X-Treino',camp:'pc-'+(u?u.uid:'')+(k?'__'+k:'')}}
 function carrega(u){para();uidAt=u.uid;me=null;sol=null;live=null;nEsp=0;pend=[];carregando=true;var d=fs();
 d.collection('liveRegras').doc('v12181').get().then(function(){
-return d.collection('liveTransmissores').limit(1).get().then(function(){return true},function(){return false}).then(function(adm){
+return d.collection('liveTransmissores').limit(1).get({source:'server'}).then(function(){return true},function(){return false}).then(function(adm){
 if(adm){me={admin:true,status:'aprovado'};
 subs.push(d.collection('liveSolicitacoes').where('status','==','pendente').limit(100).onSnapshot(function(sn){pend=[];sn.forEach(function(x){if(x.id!==u.uid)pend.push(Object.assign({uid:x.id},x.data()))});pinta()},function(){}))}
 else{subs.push(d.collection('liveSolicitacoes').doc(u.uid).onSnapshot(function(x){sol=x.exists?x.data():null;pinta()},function(){}));
-subs.push(d.collection('liveTransmissores').doc(u.uid).onSnapshot(function(x){var t=x.exists?x.data():null;me={admin:false,status:t?t.status:'sem',motivo:t&&t.motivo||''};pinta()},function(){me={admin:false,status:'sem'};pinta()}))}
+subs.push(d.collection('liveTransmissores').doc(u.uid).onSnapshot({includeMetadataChanges:true},function(x){if(usuario()?.uid!==u.uid)return;var t=x.exists&&!x.metadata.fromCache&&!x.metadata.hasPendingWrites?x.data():null;me={admin:false,status:t&&(t.status!=='aprovado'||t.aceiteEm)?t.status:'sem',motivo:t&&t.motivo||''};pinta()},function(){me={admin:false,status:'sem'};pinta()}))}
 subs.push(d.collection('lives').doc(u.uid).onSnapshot(function(x){live=x.exists?x.data():null;pinta()},function(){}));
 subs.push(d.collection('liveSinal').doc(u.uid).collection('espectadores').onSnapshot(function(sn){var n=0;sn.forEach(function(x){if(x.data().estado==='ok')n++});nEsp=n;pinta()},function(){}));
 carregando=false;pinta()})
@@ -6929,7 +6929,7 @@ function form(){return'<form class="aplv-f" novalidate><b>Pedir permissão para 
 function corpo(){
 if(!me)return'<div class="aplv-org"><p>Carregando a transmissão ao vivo…</p></div>';
 if(me.velhas)return'<div class="aplv-org aplv-av"><p><b>⚠️ Live ainda não ativada:</b> publique o firestore.rules (passo do PASSO-A-PASSO-LIVE).</p></div>';
-var m=modo(),pode=me.admin||me.status==='aprovado',h='<div class="aplv-org"><p><b>🔴 Ao vivo — '+esc(m.nome)+'</b></p>'+status();
+var m=modo(),pode=usuario()?.uid===uidAt&&!ajudante()&&(me.admin||me.status==='aprovado'),h='<div class="aplv-org"><p><b>🔴 Ao vivo — '+esc(m.nome)+'</b></p>'+status();
 if(pode)h+='<div class="aplv-ob"><button type="button" class="aplv-tx" data-a="tx">🔴 TRANSMITIR AGORA</button></div><div class="aplv-ob"><button type="button" data-a="ver">👁️ Ver como o público vê</button><button type="button" data-a="link">📋 Copiar link da live</button><button type="button" data-a="zap">📲 Enviar no WhatsApp</button>'+(/Android/i.test(navigator.userAgent)?'<button type="button" data-a="inst">📲 Instalar app de transmissão</button>':'')+'</div>';
 else if(me.status==='suspenso')h+='<p><b>⛔ Sua live está suspensa.</b> '+esc(me.motivo)+'</p>';
 else if(me.status==='banido')h+='<p><b>⛔ Sua conta não pode mais transmitir.</b> '+esc(me.motivo)+'</p>';
@@ -6946,7 +6946,7 @@ var u=usuario(),ts=firebase.firestore.FieldValue.serverTimestamp();f.querySelect
 fs().collection('liveSolicitacoes').doc(u.uid).set({nome:v('nome'),campeonato:v('campeonato'),frequencia:fr,mediaEspectadores:mm,aceiteRegras:true,aceiteEm:ts,criadoEm:ts,status:'pendente'})
 .then(function(){formAb=false;pinta(true)}).catch(function(){e.textContent='Não foi possível enviar agora.';f.querySelector('[type=submit]').disabled=false})}
 function admin(){return import(new URL('live-admin.js?v='+V,location.href).href).then(function(m){m.iniciar({db:fs(),FV:firebase.firestore.FieldValue,uid:usuario().uid});return m})}
-function transmitir(){var m=modo(),q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(Array.from(m.nome).slice(0,80).join("")),dir=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
+function transmitir(){if(!usuario()||usuario().uid!==uidAt||me?.status!=='aprovado'||ajudante())return;var m=modo(),q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(Array.from(m.nome).slice(0,80).join("")),dir=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
 if(/Android/i.test(navigator.userAgent)){var fb=dir+'transmitir.html?instalar=1';
 location.href='intent://live?'+q+'#Intent;scheme=analistapro;package='+APK+';S.browser_fallback_url='+encodeURIComponent(fb)+';end';
 setTimeout(function(){if(!document.hidden){instalar=true;pinta(true)}},2500);return}
