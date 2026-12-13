@@ -6963,7 +6963,7 @@ var u=usuario(),ts=firebase.firestore.FieldValue.serverTimestamp();f.querySelect
 fs().collection('liveSolicitacoes').doc(u.uid).set({nome:v('nome'),campeonato:v('campeonato'),frequencia:fr,mediaEspectadores:mm,aceiteRegras:true,aceiteEm:ts,criadoEm:ts,status:'pendente'})
 .then(function(){formAb=false;pinta(true)}).catch(function(){e.textContent='Não foi possível enviar agora.';f.querySelector('[type=submit]').disabled=false})}
 function admin(){return import(new URL('live-admin.js?v='+V,location.href).href).then(function(m){m.iniciar({db:fs(),FV:firebase.firestore.FieldValue,uid:usuario().uid});return m})}
-function transmitir(){var m=modo(),q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(m.nome).slice(0,180),dir=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
+function transmitir(){var m=modo(),q='camp='+encodeURIComponent(m.camp)+'&nome='+encodeURIComponent(Array.from(m.nome).slice(0,80).join("")),dir=location.href.replace(/[?#].*$/,'').replace(/[^/]*$/,'');
 if(/Android/i.test(navigator.userAgent)){var fb=dir+'transmitir.html?instalar=1';
 location.href='intent://live?'+q+'#Intent;scheme=analistapro;package='+APK+';S.browser_fallback_url='+encodeURIComponent(fb)+';end';
 setTimeout(function(){if(!document.hidden){instalar=true;pinta(true)}},2500);return}
