@@ -323,8 +323,8 @@ function hash(s){let h=2166136261;for(let c of s){h^=c.charCodeAt(0);h=Math.imul
 function recoverAccount(){const e=email($('email').value);if(!e)return authMsg('Informe seu e-mail.');firebase.auth().sendPasswordResetEmail(e).then(()=>authMsg('Enviamos um link de recuperação ao e-mail.')).catch(err=>authMsg(err.message));}
 $('recoverBtn').onclick=recoverAccount;
 $('modeBtn').onclick=()=>{signup=!signup;$('authTitle').textContent=signup?'Criar conta':'Entrar';$('authBtn').textContent=signup?'Cadastrar':'Entrar';$('modeBtn').textContent=signup?'Já tenho uma conta':'Criar conta';$('confirm').classList.toggle('hidden',!signup)};
-$('authBtn').onclick=async()=>{let e=email($('email').value),p=$('password').value;try{if(signup){if(!/^[^\s@]+@gmail\.com$/i.test(e))throw Error('Para novos cadastros, use um endereço @gmail.com.');if(p!==$('confirm').value)throw Error('As senhas não conferem.');const result=await firebase.auth().createUserWithEmailAndPassword(e,p);try{await result.user.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});authMsg('Conta criada! Enviamos um link de confirmação ao seu Gmail. Confirme antes de entrar.');}catch(sendErr){authMsg('Conta criada, mas não foi possível enviar a confirmação. Use o botão Reenviar confirmação.');}await firebase.auth().signOut();}else await firebase.auth().signInWithEmailAndPassword(e,p)}catch(err){authMsg(err.message)}};
-async function resendAccountVerification(){try{const u=firebase.auth().currentUser;if(u&&!u.emailVerified){await u.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação para '+u.email);return;}const e=email($('email').value),p=$('password').value;if(!e||!p)throw Error('Informe o Gmail e a senha para reenviar.');const r=await firebase.auth().signInWithEmailAndPassword(e,p);if(r.user.emailVerified){authMsg('Este e-mail já foi confirmado.');return;}await r.user.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação.');await firebase.auth().signOut();}catch(err){authMsg('Não foi possível reenviar: '+(window.APErro?APErro(err):err.message))}}
+$('authBtn').onclick=async()=>{let e=email($('email').value),p=$('password').value;try{if(signup){if(!/^[^\s@]+@gmail\.com$/i.test(e))throw Error('Para novos cadastros, use um endereço @gmail.com.');if(p!==$('confirm').value)throw Error('As senhas não conferem.');const result=await firebase.auth().createUserWithEmailAndPassword(e,p);try{await result.user.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});authMsg('Conta criada! Enviamos um link de confirmação ao seu Gmail. Confirme antes de entrar.');}catch(sendErr){authMsg('Conta criada, mas não foi possível enviar a confirmação. Use o botão Reenviar confirmação.');}await firebase.auth().signOut();}else await firebase.auth().signInWithEmailAndPassword(e,p)}catch(err){authMsg(err.message)}};
+async function resendAccountVerification(){try{const u=firebase.auth().currentUser;if(u&&!u.emailVerified){await u.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação para '+u.email);return;}const e=email($('email').value),p=$('password').value;if(!e||!p)throw Error('Informe o Gmail e a senha para reenviar.');const r=await firebase.auth().signInWithEmailAndPassword(e,p);if(r.user.emailVerified){authMsg('Este e-mail já foi confirmado.');return;}await r.user.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});authMsg('Enviamos outro link de confirmação.');await firebase.auth().signOut();}catch(err){authMsg('Não foi possível reenviar: '+(window.APErro?APErro(err):err.message))}}
 document.getElementById('resendVerificationBtn')?.addEventListener('click',resendAccountVerification);
 function authMsg(t){$('authMsg').textContent=t;$('authMsg').classList.remove('hidden')}
 $('logout').onclick=()=>firebase.auth().signOut();
@@ -2940,11 +2940,20 @@ btn.style.display='block';
 btn.onclick=async function(e){
 e.preventDefault();e.stopImmediatePropagation();
 if(native){window.location.href='analistapro://login';return;}
+if(btn.disabled)return;
 btn.disabled=true;
+if(msg){msg.textContent='';msg.classList.add('hidden');msg.setAttribute('role','status')}
 try{
 if(auth.currentUser?.isAnonymous) await auth.currentUser.linkWithPopup(provider);
 else await auth.signInWithPopup(provider);
-}catch(err){tell('Google: '+(err.message||err.code||'Erro ao entrar'));}
+}catch(err){const avisos={
+ 'auth/unauthorized-domain':'O Google ainda não foi autorizado neste endereço. Informe ao administrador o domínio '+location.hostname+'.',
+ 'auth/popup-blocked':'Permita a janela de login no navegador e tente novamente.',
+ 'auth/popup-closed-by-user':'Login cancelado. Você pode tentar de novo.',
+ 'auth/network-request-failed':'Confira a internet e tente entrar novamente.',
+ 'auth/credential-already-in-use':'Esta conta Google já está cadastrada. Preserve os dados do visitante antes de trocar de conta.'
+};
+tell(avisos[err?.code]||'Não foi possível entrar com Google. Tente novamente.');}
 finally{btn.disabled=false;}
 };
 const guest=document.getElementById('apLoginGuest');
@@ -3161,7 +3170,7 @@ if(auth.currentUser&&!auth.currentUser.isAnonymous)return say('Você já está c
 if(auth.currentUser?.isAnonymous)return say('Você está numa conta de visitante. Para não perder o ID e seus benefícios, use Proteger conta → Vincular e-mail e senha antes de trocar de conta.');
 try{
 say('Aguarde...');
-if(signup){const result=await auth.createUserWithEmailAndPassword(email,pass);try{await result.user.sendEmailVerification({url:'https://oanalistapro.github.io/ANALISTA-PRO.github.io/'});say('Conta criada! Verificação solicitada para '+email+'. Confira sua caixa de entrada e Spam. Seu ID: '+result.user.uid);}catch(err){say('Conta criada, mas o envio de verificação falhou: '+(err.message||err.code)+'. Use Reenviar verificação. ID: '+result.user.uid);}}
+if(signup){const result=await auth.createUserWithEmailAndPassword(email,pass);try{await result.user.sendEmailVerification({url:'https://elonext-tech.github.io/ANALISTA-PRO.github.io/'});say('Conta criada! Verificação solicitada para '+email+'. Confira sua caixa de entrada e Spam. Seu ID: '+result.user.uid);}catch(err){say('Conta criada, mas o envio de verificação falhou: '+(err.message||err.code)+'. Use Reenviar verificação. ID: '+result.user.uid);}}
 else{const result=await auth.signInWithEmailAndPassword(email,pass);say('Login realizado. ID da sua conta: '+result.user.uid+'. Seus benefícios são os que já pertencem a este ID.');}
 }catch(err){say('Não foi possível continuar: '+(err.message||err.code));}
 };

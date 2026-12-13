@@ -58,7 +58,7 @@ video{width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;margin-top
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
 <script>
 /* Configuração pública do Firebase (a mesma do index.html; não é segredo). */
-firebase.initializeApp({apiKey:"AIzaSyAoHlh4ZyyCwZXCz2yzYYjblnqzjR_YCPI",authDomain:"analista-ff.firebaseapp.com",projectId:"analista-ff",storageBucket:"analista-ff.firebasestorage.app",messagingSenderId:"1057472479988",appId:"1:1057472479988:web:39a86ce56880d3641554a1"});
+firebase.initializeApp({apiKey:"AIzaSyAoHlh4ZyyCwZXCz2yzYYjblnqzjR_yCPI",authDomain:"analista-ff.firebaseapp.com",projectId:"analista-ff",storageBucket:"analista-ff.firebasestorage.app",messagingSenderId:"1057472479988",appId:"1:1057472479988:web:39a86ce56880d3641554a1"});
 </script>
 <script type="module">
 /* v12.18.0 — Transmissor P2P pelo PC. Mesma sinalização do APK: liveSinal/{meuUid}/espectadores/{id}.
@@ -80,7 +80,7 @@ const MOTIVO = { suspenso: 'Sua live foi suspensa pelo ANALISTA PRO.', banido: '
 
 if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) tela('tCel');
 else auth.onAuthStateChanged((u) => { if (!u || u.isAnonymous) return tela('tLogin'); confere(u); });
-$('entrar').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => aviso('Não deu para entrar: ' + (e.code || e.message)));
+$('entrar').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch((e) => aviso(e.code==='auth/unauthorized-domain' ? 'Domínio sem autorização no Firebase. Informe ao administrador o endereço '+location.hostname : 'Confira a conexão e permita a janela de login do Google.'));
 $('sair').onclick = () => auth.signOut();
 document.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => { if (noAr) return; qual = b.dataset.q; document.querySelectorAll('[data-q]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
 
