@@ -60,3 +60,6 @@ firebase-admin*.json
 /private/
 /artifacts/
 /captures/
+
+# O transmissor tem repositório privado separado
+/live-android/
