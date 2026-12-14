@@ -6807,8 +6807,12 @@ meuCod(u,true).then(function(c){return espelha(u,c).then(function(){return c})})
 (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(l):Promise.reject()).then(function(){T('Link curto copiado: '+l)},function(){if(window.APUI)APUI.avisar('Seu link curto: '+l,'🔗 Link curto')})})
 .catch(function(e){T((e&&e.message)||'Não deu certo agora. Tente de novo.','erro')})}
 window.APLinkCurto={copiar:copiar,meuCod:meuCod,espelha:espelha};
-var ag=0;function depois(path){var u=uid();if(!u||path!=='publicChampionships/pc-'+u)return;var c=null;try{c=localStorage.getItem(K+u)}catch(e){}if(!c)return;
-clearTimeout(ag);ag=setTimeout(function(){espelha(u,c).catch(function(){})},800)}
+var ag=0;function sincCurto(u){return meuCod(u,false).then(function(c){if(!c)return null;var ll=db().collection('liveLink').doc(c).set({uid:u,em:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(){});return Promise.all([espelha(u,c),ll]).then(function(){return c})})}
+function depois(path){var u=uid();if(!u||path!=='publicChampionships/pc-'+u)return;
+clearTimeout(ag);ag=setTimeout(function(){sincCurto(u).catch(function(){T('Tabela salva, mas o link curto não foi atualizado. Salve de novo.','aviso')})},800)}
+window.APLinkCurto.sincronizar=function(){var u=uid();if(!u||!db())return Promise.resolve(null);return sincCurto(u)};
+(function aoEntrar(){try{if(!(window.firebase&&firebase.apps&&firebase.apps.length))return setTimeout(aoEntrar,800);var feito={};
+firebase.auth().onAuthStateChanged(function(us){if(!us||us.isAnonymous||feito[us.uid])return;feito[us.uid]=1;setTimeout(function(){if(uid()===us.uid)sincCurto(us.uid).catch(function(){})},4000)})}catch(e){setTimeout(aoEntrar,1500)}})();
 function liga(){var f=db();if(!f)return setTimeout(liga,800);var P=Object.getPrototypeOf(f.collection('x').doc('y'));
 ['set','update'].forEach(function(m){var o=P[m];if(typeof o!=='function'||o.__apcurto)return;var n=function(){var self=this,r=o.apply(this,arguments);try{if(r&&r.then)r.then(function(){depois(self.path)},function(){})}catch(e){}return r};
 for(var k in o)try{n[k]=o[k]}catch(e){}n.__apcurto=1;P[m]=n})}
@@ -6924,10 +6928,14 @@ var LIVE=(new URLSearchParams(location.search).get('live')||''),liveUid=uidDe(LI
 function uidLink(){if(liveUid||!LIVE||liveBusca)return liveUid;liveBusca=1;
 try{firebase.firestore().collection('liveLink').doc(LIVE).get().then(function(d){liveUid=(d.exists&&d.data().uid)||'';if(!liveUid)foraDoAr('Link da live não encontrado. Peça o link de novo ao organizador.');desenha()},function(){foraDoAr('Não deu para abrir este link agora.')})}catch(e){liveBusca=0}
 return''}
+var curto={};function uidCurto(c){c=String(c||'');if(!/^[a-z0-9]{6,12}$/.test(c))return'';if(curto[c]!==undefined)return curto[c]||'';curto[c]='';
+ var fsx=firebase.firestore(),fim=function(u){curto[c]=u||'';if(u)desenha()};
+ try{fsx.collection('liveLink').doc(c).get().then(function(d){var u=d.exists&&d.data().uid;if(u)return fim(u);
+  return fsx.collection('campOwners').doc(c).get().then(function(o){fim(o.exists&&o.data().owner)})}).catch(function(){})}catch(e){}return''}
 function ondeLive(){return document.querySelector('.ppWrap')||document.querySelector('#apx-pubroot')||document.querySelector('body>main')}
 function alvo(){var q=new URLSearchParams(location.search);
 if(LIVE)return{uid:uidLink(),onde:ondeLive()};
-if(q.get('camp'))return{uid:uidDe(q.get('camp')),onde:document.querySelector('.ppWrap')};
+if(q.get('camp'))return{uid:uidDe(q.get('camp'))||uidCurto(q.get('camp')),onde:document.querySelector('.ppWrap')};
 if(q.get('checkin'))return{uid:uidDe(q.get('checkin')),onde:document.querySelector('#apx-pubroot')};
 var pc=document.getElementById('apPcRoot');if(pc&&pc.getClientRects().length){var u=null;try{u=firebase.auth().currentUser}catch(e){}if(u&&!u.isAnonymous)return{uid:u.uid,onde:pc}}
 return{uid:'',onde:null}}
