@@ -1,5 +1,5 @@
 // O cache desta instalação guarda apenas a página inicial e recursos estáticos.
-const CACHE = 'ap-app-v15';
+const CACHE = 'ap-app-v16';
 const root = new URL('./', self.location.href);
 const index = new URL('index.html', root).href;
 const assets = [
