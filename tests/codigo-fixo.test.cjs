@@ -36,7 +36,28 @@ const pega = (ini, fim) => { const i = html.indexOf(ini); assert(i >= 0, 'não a
   assert(ops.some(o => o[0] === 'del' && o[1] === 'pcCheckinCodes/pc-X__t1__ht1OLD111'), 'código antigo do t1 não foi apagado');
   assert.deepStrictEqual(priv.codes, { t1: 'XTREINO3', t2: 'XTREINO3', t3: 'XTREINO3' });
   assert.strictEqual(store['apx_cod_fixo_pc-X'], 'XTREINO3');
-  assert.deepStrictEqual(salas, ['t1', 't2', 't3']);
+  // Uma chamada sem filtro publica as salas em lote para todos os times.
+  assert.deepStrictEqual(salas, [undefined]);
+  const publicarSalas = pega('function salvarSalas(soTime)', 'async function pausar(');
+  const rooms = [];
+  const mock = {
+    batch: () => ({set: ref => {if(ref.col==='pcCheckinSala')rooms.push(ref.id)},commit: async()=>{}}),
+    collection: col => ({doc: id => ({col,id,collection:()=>({
+      where(field,op,value){
+        assert.equal(op,'==');
+        assert.equal(value,field==='publica'?true:'2026-01-01');
+        return this;
+      },get:async()=>[]
+    })})})
+  };
+  const save = new Function('priv','times','APXHash','X',`
+    const pcId=()=> 'pc-X',ev={},ciclo=()=>({data:'2026-01-01',inicio:1}),
+      garantirCodigos=async()=>{},N=Number,apVagas=()=>[];
+    ${publicarSalas}
+    return salvarSalas;
+  `)({...priv,sala:{sala:'demo',min:5}},k.times,H,{db:()=>mock});
+  await save(salas[0]);
+  assert.deepStrictEqual(rooms,['t1','t2','t3'].map(t=>'pc-X__'+t+'__h'+t+'|salaXTREINO3'));
   assert(avisos.some(a => a[1] === 'sucesso'));
   console.log('codigo-fixo: OK');
 })().catch(e => { console.error('codigo-fixo: FALHA', e.message); process.exit(1); });

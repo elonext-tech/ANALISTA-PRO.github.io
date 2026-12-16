@@ -5016,11 +5016,63 @@ return salvarSalas().then(function(){X.T('Sala salva. Ela aparece para os confir
 function salvarSalas(soTime){var fs=X.db(),id=pcId(),cc=ciclo(ev),sa=priv.sala;if(!fs||!cc||!sa||!sa.sala)return Promise.resolve();
 return garantirCodigos().then(async function(){var b=fs.batch(),lib=cc.inicio-N(sa.min)*60000;b.set(fs.collection('pcCheckinPriv').doc(id),{sala:sa},{merge:true});
 const ref=fs.collection('pcCheckin').doc(id);
-const list=await ref.collection('presenca').where('ciclo','==',cc.data).get({source:'server'});
+const list=await ref.collection('presenca').where('publica','==',true).where('ciclo','==',cc.data).get({source:'server'});
 const vagas=apVagas(list,ev,cc);
 b.set(ref,{vagasLiberadas:{[cc.data]:vagas},salaCiclo:cc.data,salaMin:N(sa.min)},{merge:true});
 times().forEach(function(t){if(soTime&&t.id!==soTime)return;var c=priv.codes[t.id];if(c){var dd={sala:sa.sala,senha:sa.senha||'',ciclo:cc.data,libera:lib,expira:cc.inicio+10800000,pc:id,teamId:t.id,hash:APXHash.hcod(id,t.id+'|sala',c)};if(Array.isArray(sa.quedas)&&sa.quedas.length)dd.quedas=sa.quedas.slice(0,12);b.set(fs.collection('pcCheckinSala').doc(id+'__'+t.id+'__'+APXHash.hcod(id,t.id+'|sala',c)),dd)}});return b.commit()})}
-function pausar(on){X.db().collection('pcCheckin').doc(pcId()).update({ativo:on}).then(function(){X.T(on?'Check-in retomado.':'Check-in pausado.','sucesso')}).catch(function(e){X.T(erroFb(e),'erro')})}
+async function pausar(on,id=pcId()){
+ const u=X.user(),base=baseId();
+ const autorizado=()=>u&&!u.isAnonymous&&X.user()?.uid===u.uid&&souDono()&&base===baseId()&&base==='pc-'+u.uid&&
+  (id===base||(id.startsWith(base+'__')&&/^[a-z0-9]{1,20}$/.test(id.slice(base.length+2))));
+ if(!autorizado()||typeof on!=='boolean'){X.T('Entre com a conta do organizador para alterar o check-in.','erro');return false}
+ const ref=X.db().collection('pcCheckin').doc(id);
+ const negado=e=>/permission-denied|unauthenticated/.test(e?.code||'');
+ try{
+  try{await ref.update({ativo:on})}
+  catch(e){
+   if(!negado(e))throw e;
+   await Promise.all([u.getIdToken(true),Promise.resolve().then(()=>window.firebase?.appCheck?.().getToken(true)).catch(()=>null)]);
+   if(!autorizado())return false;
+   await X.db().runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists||!autorizado())throw Error('Evento indisponível');
+    const e=snap.data(),patch={ativo:on};
+    // cleanEvent valida o documento inteiro. Migre campos antigos no mesmo commit.
+    if('taxa' in e||'zapDono' in e){
+     const privado=X.db().collection('pcCheckinPriv').doc(id);
+     const atual=(await tx.get(privado)).data()||{};
+     const copiar={},del=window.firebase.firestore.FieldValue.delete();
+     if('taxa' in e){
+      const cfg=privado.collection('config').doc('taxa');
+      const tarifa=(await tx.get(cfg)).data();
+      const taxa=tarifa??atual.taxa??e.taxa;
+      if(taxa&&typeof taxa==='object'&&!Array.isArray(taxa)){
+       if(!tarifa)tx.set(cfg,taxa);
+       if(atual.taxa==null)copiar.taxa=taxa;
+       patch.cobranca=taxa.on===true;
+      }else if(taxa!=null)throw {code:'permission-denied'};
+      patch.taxa=del;
+     }
+     if('zapDono' in e){
+      if(atual.zapDono==null&&e.zapDono!=null)copiar.zapDono=e.zapDono;
+      patch.zapDono=del;
+     }
+     if(Object.keys(copiar).length)tx.set(privado,copiar,{merge:true});
+    }
+    if(on&&e.hora&&!Object.keys(e.janelas||{}).length)patch.janelas=apJanela({...e,ativo:true});
+    if(on&&!Array.isArray(e.teamIds)&&Array.isArray(e.equipes))
+     patch.teamIds=e.equipes.map(t=>t?.id).filter(t=>typeof t==='string'&&t.length);
+    if(!autorizado())throw Error('Conta alterada');
+    return tx.update(ref,patch)
+   })
+  }
+  if(!autorizado())return false;
+  X.T(on?'Check-in retomado.':'Check-in pausado.','sucesso');return true
+ }catch(e){
+  if(autorizado())X.T(negado(e)?'O Firestore recusou '+(on?'retomar':'pausar')+' o check-in. Confira as regras de atualização do evento.':erroFb(e),'erro');
+  return false
+ }
+}
 function recusar(iid){APUI.modal({titulo:'Recusar inscrição',texto:'Recusar e apagar a inscrição de "'+((insc[iid]||{}).nome||'')+'"?',botoes:[{texto:'Cancelar',tipo:'normal',valor:false},{texto:'Recusar',tipo:'perigo',valor:true}]}).then(function(ok){if(!ok)return;X.db().collection('pcCheckin').doc(pcId()).collection('inscricoes').doc(iid).update({status:'recusado',logo:'',banner:'',fotos:[]}).then(function(){X.T('Inscrição recusada.','sucesso')}).catch(function(e){X.T(erroFb(e),'erro')})})}
 function msgAprovado(x,cod,tid){return '✅ *'+x.nome+'* foi aprovado no '+(ev&&ev.treino||'X-Treino')+' ('+((pcState()||{}).name||'ANALISTA PRO')+')!\n\n🔑 Código do time: *'+cod+'* (guarde: é com ele que vocês confirmam toda semana)\n✅ Check-in do seu time (já entra com o código): '+(tid?linkPc(pcId())+'&t='+encodeURIComponent(tid)+'&k='+encodeURIComponent(cod):linkPc(pcId()))+(priv.grupo?'\n👥 Grupo: '+priv.grupo:'')+'\n\nANALISTA PRO'}
 function preAprovar(iid){var x=insc[iid];if(!x)return;APUI.modal({titulo:'✅ Aprovar '+x.nome,texto:'O time entra no Ponto Corrido assim que o organizador abrir o app. Avise o time pelo WhatsApp.',botoes:[{texto:'Cancelar',tipo:'normal',valor:false},{texto:'Aprovar',tipo:'primario',valor:true}]}).then(function(ok){if(!ok)return;
@@ -6792,27 +6844,39 @@ return pe.then(function(ev){x.ev=ev;var KK=K();x.cc=ev&&KK?KK.ciclo(ev):null;if(
 return fs.collection('pcCheckin').doc(x.id).collection('presenca').where('publica','==',true).where('ciclo','==',x.cc.data).get().then(function(sn){var n=0,dc={};sn.forEach(function(s){var v=s.data();if(v.status!=='confirmado')return;n++;(Array.isArray(v.datas)?v.datas:(x.cc.datas||[])).forEach(function(dd){dc[dd]=(dc[dd]||0)+1})});x.n=n;x.dc=dc;return x}).catch(function(){x.n=null;return x})})})).then(function(r){return r.filter(function(x){return x.ev})})}).catch(function(){return []});
 cache[base]={t:Date.now(),p:p};return p}
 function limpar(base){delete cache[base]}
-function statusDe(x){var cc=x.cc,e=x.ev||{},vg=N(e.vagas)||12;if(!cc||e.ativo===false)return{t:'FECHADO',c:'fe'};
-if(cc.aberto){if(x.n!=null&&x.n>=vg)return{t:'LOTADO',c:'lo'};return{t:'ABERTO',c:'ab'}}
+function statusDe(x){var cc=x.cc,e=x.ev||{},vg=N(e.vagas);if(e.ativo===false)return{t:'PAUSADO',c:'fe'};if(!cc)return{t:'FECHADO',c:'fe'};
+if(cc.aberto){if(vg>0&&x.n!=null&&x.n>=vg)return{t:'LOTADO',c:'lo'};return{t:'ABERTO',c:'ab'}}
 if(Date.now()<cc.abre){var d=new Date(cc.abre);return{t:'ABRE '+DSC[d.getDay()].toUpperCase(),c:'em'}}
 return{t:'FECHADO',c:'fe'}}
 function barra(){var k=K();if(!k||!k.pcId())return '';var base=k.baseId(),sub=k.sub();
 setTimeout(function(){pintarBarra(base)},0);
 return '<div class="apxk-barra" id="apxk-barra" data-base="'+esc(base)+'">'+(cache[base]&&cache[base].html||'<div class="apxk-ck on"><span class="apxk-nm">'+esc(sub?'Carregando…':'Diário')+'</span></div>')+'</div>'}
-function pintarBarra(base){carregarLista(base).then(function(l){var k=K();if(!k||k.baseId()!==base)return;var sub=k.sub(),dono=k.souDono();
-var h='<div class="apxk-rol" role="tablist" aria-label="Check-ins">'+l.map(function(x){var vg=N(x.ev.vagas)||12,on=x.k===sub,st=statusDe(x),liga=x.ev.ativo!==false;
-return '<div class="apxk-ck'+(on?' on':'')+'"><button type="button" role="tab" aria-selected="'+on+'" class="apxk-sel" data-ksel="'+esc(x.k)+'"><span class="apxk-nm">'+esc(x.nome)+'</span><small>'+esc(nomeMod(x.mod))+' · '+(x.n==null?'–':x.n)+'/'+vg+' vagas</small><i class="apxk-st '+st.c+'">'+st.t+'</i></button>'+
+function pintarBarra(base){const pedido=carregarLista(base);pedido.then(function(l){if(cache[base]?.p!==pedido)return;var k=K();if(!k||k.baseId()!==base)return;var sub=k.sub(),dono=k.souDono();
+var h='<div class="apxk-rol" role="tablist" aria-label="Check-ins">'+l.map(function(x){
+var on=x.k===sub;
+if(on&&dono&&k.ev()&&window.APXCentral?._calc){
+ const c=window.APXCentral._calc();
+ x={...x,ev:c.ev,cc:c.cc,n:c.vaga.length,nome:c.ev.treino||x.nome};
+}
+var vg=N(x.ev.vagas),st=statusDe(x),liga=x.ev.ativo===true;
+return '<div class="apxk-ck'+(on?' on':'')+'"><button type="button" role="tab" aria-selected="'+on+'" class="apxk-sel" data-ksel="'+esc(x.k)+'"><span class="apxk-nm">'+esc(x.nome)+'</span><small>'+esc(nomeMod(x.mod))+' · '+(x.n==null?'–':x.n)+(vg?'/'+vg+' vagas':' sem limite')+'</small><i class="apxk-st '+st.c+'">'+st.t+'</i></button>'+
 (dono?'<button type="button" role="switch" class="apxk-sw" aria-checked="'+liga+'" data-kon="'+esc(x.k)+'" aria-label="'+(liga?'Desligar ':'Ligar ')+esc(x.nome)+'"><span></span></button>':'')+'</div>'}).join('')+
 (dono?'<button type="button" class="apxk-novo" data-knovo="1">+ Novo</button>':'')+'</div>'+
 '<div class="apxk-acoes"><button type="button" data-kcp="1">🔗 Copiar link</button><button type="button" data-kzap="1">💬 Enviar no WhatsApp</button>'+(dono&&sub?'<button type="button" data-ked="1">✏️ Editar</button>':'')+'</div>';
-if(cache[base])cache[base].html=h;var b=document.getElementById('apxk-barra');if(b&&b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}})}
+if(cache[base])cache[base].html=h;var b=document.getElementById('apxk-barra');if(b&&b.dataset.base===base&&b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}})}
 function atual(base){var c=cache[base];return c?c.p:Promise.resolve([])}
 function linkDe(id){var k=K();return k&&k.linkPc?k.linkPc(id):location.origin+location.pathname+'?checkin='+encodeURIComponent(id)}
 function textoZap(x,id){var e=x&&x.ev||{},cc=x&&x.cc;return '✅ Check-in aberto: '+(x?x.nome:'X-Treino')+(e.nome?' · '+e.nome:'')+(cc?'\n📅 '+(cc.datas?cc.datas.map(dBR).join(', '):dBR(cc.data))+' · 🎮 '+cc.hora+' · ⏰ confirme até '+cc.fecha:'')+'\nConfirme o seu time aqui:\n'+linkDe(id)}
 document.addEventListener('click',function(ev){var b=ev.target.closest&&ev.target.closest('#apxk-barra [data-ksel],#apxk-barra [data-kon],#apxk-barra [data-knovo],#apxk-barra [data-kcp],#apxk-barra [data-kzap],#apxk-barra [data-ked]');if(!b)return;
 ev.stopPropagation();ev.preventDefault();var k=K();if(!k)return;var base=k.baseId(),d=b.dataset;
 if(d.ksel!=null){if(d.ksel!==k.sub()){k.sub(d.ksel);limpar(base)}return}
-if(d.kon!=null){var on=b.getAttribute('aria-checked')!=='true';db().collection('pcCheckin').doc(idDe(base,d.kon)).update({ativo:on}).then(function(){limpar(base);X.T(on?'Check-in ligado.':'Check-in desligado.','sucesso');pintarBarra(base);if(d.kon===k.sub())k.carregar()}).catch(function(e){X.T(k.erroFb(e),'erro')});return}
+if(d.kon!=null){
+ const on=b.getAttribute('aria-checked')!=='true';
+ b.disabled=true;
+ k.pausar(on,idDe(base,d.kon)).then(ok=>{
+  if(ok&&k.baseId()===base){limpar(base);pintarBarra(base)}
+ }).finally(()=>{b.disabled=false});return
+}
 if(d.knovo){novo(base);return}
 var id=k.pcId();atual(base).then(function(l){var x=l.filter(function(y){return y.id===id})[0];
 if(d.kcp){k.copiar(linkDe(id));X.T('Link copiado.','sucesso')}
