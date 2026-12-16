@@ -32,6 +32,9 @@ jobs:
     steps:
       - name: Baixar arquivos
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 .github/verify.py
 
       - name: Configurar Java
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -592,6 +595,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - run: python3 .github/verify.py
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: unsigned-${{ github.run_id }}
@@ -644,6 +648,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - run: python3 .github/verify.py
       - name: Validar origem do artefato
         env:
           GH_TOKEN: ${{ github.token }}

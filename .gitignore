@@ -63,3 +63,9 @@ firebase-admin*.json
 
 # O transmissor tem repositório privado separado
 /live-android/
+
+# Additional maintenance exclusions
+!.env.example
+*firebase-adminsdk*.json
+security/reports/
+__pycache__/
