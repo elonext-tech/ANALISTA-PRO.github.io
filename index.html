@@ -1960,7 +1960,7 @@ return `<div class="apMvpPremium"><div class="apMvpHeader"><h2>🏆 MVP DO DIA</
 }
 function apMvpTab(){return `<div class="apPcCard"><h2>👑 MVP do Dia · ${esc(pcModeTitle())}</h2><p class="apPcMuted">Escolha o destaque da tabela e a data. Cada modalidade mantém seus MVPs. O banner também aparecerá no link público depois de publicar.</p><label>Data da tabela<input type="date" id="apMvpDate" value="${new Date().toISOString().slice(0,10)}"></label><label>Queda / rodada<input id="apMvpRound" type="number" min="1" max="100" value="1" placeholder="Numero da queda"></label><label>Equipe<select id="apMvpTeam"><option value="">Selecione a equipe</option>${state.teams.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></label><label>Jogador<select id="apMvpPlayer"><option value="">Escolha ou digite o nome abaixo</option></select></label><label>Nome do MVP<input id="apMvpName" maxlength="70" placeholder="Nome do jogador"></label><label>ID do jogador<input id="apMvpPlayerId" maxlength="60" placeholder="ID do Free Fire (opcional)"></label><label>Kills do MVP<input id="apMvpKills" type="number" min="0" max="9999" value="0"></label><label>Foto do MVP<input id="apMvpPhoto" type="file" accept="image/*"></label><input type="hidden" id="apMvpEditId"><button type="button" data-act="apMvpSave">💾 Salvar MVP</button><p class="apPcMuted">Use fotos autorizadas. A imagem será sincronizada junto dos dados do campeonato quando o salvamento na nuvem for concluído.</p></div><div class="apPcCard"><h3>🏆 MVPs cadastrados nesta modalidade</h3>${apMvpRecords().slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(d=>`${apMvpCard(d)}<div class="apPcRow"><button data-act="apMvpEdit" data-id="${esc(d.id)}">✏️ Editar</button><button data-act="apMvpDelete" data-id="${esc(d.id)}" class="secondary">Excluir</button></div>`).join('')||'<p>Nenhum MVP cadastrado ainda.</p>'}</div>`}
 function pcSnapshot(){const out={};const defaults=PC_MODE_DEFAULT();PC_MODE_FIELDS.forEach(k=>out[k]=clone(state[k]===undefined?defaults[k]:state[k]));return out}
-function pcSwitchMode(mode){pcModesInit();if(mode===state.activeMode){tab='painel';render();return}const allowed=mode==='normal'||state.customModes.some(x=>x.id===mode);if(!allowed)return;try{const previous=state.activeMode;state.modeData[previous]=pcSnapshot();const defaults=PC_MODE_DEFAULT();const incoming=state.modeData[mode]||defaults;PC_MODE_FIELDS.forEach(k=>state[k]=clone(incoming[k]??defaults[k]));if(!state.modeData[mode])state.themeColor=mode==='liga'?'#e6b743':mode==='intensivo'?'#e74364':mode==='normal'?'#18c8ff':'#a67cff';state.activeMode=mode;tab='painel';saveLocal();render();persist('modalidade alterada').catch(e=>console.warn('Sincronização da modalidade:',e))}catch(e){console.error('Falha ao abrir modalidade:',e);notice('Erro ao abrir modalidade: '+(window.APErro?APErro(e):e.message))}}
+function pcSwitchMode(mode){pcModesInit();if(mode===state.activeMode){tab='painel';render();return}const allowed=mode==='normal'||state.customModes.some(x=>x.id===mode);if(!allowed)return;try{const previous=state.activeMode;state.modeData[previous]=pcSnapshot();const defaults=PC_MODE_DEFAULT();const incoming=state.modeData[mode]||defaults;PC_MODE_FIELDS.forEach(k=>state[k]=clone(incoming[k]??defaults[k]));if(!state.modeData[mode])state.themeColor=mode==='liga'?'#e6b743':mode==='intensivo'?'#e74364':mode==='normal'?'#18c8ff':'#a67cff';state.activeMode=mode;draftPlayers=Array.from({length:8},()=>({name:'',photo:'',banner:''}));tab='painel';saveLocal();render();persist('modalidade alterada').catch(e=>console.warn('Sincronização da modalidade:',e))}catch(e){console.error('Falha ao abrir modalidade:',e);notice('Erro ao abrir modalidade: '+(window.APErro?APErro(e):e.message))}}
 function pcModeTitle(){pcModesInit();return state.activeMode==='normal'?'X-Treino normal + Temporada':(state.customModes.find(x=>x.id===state.activeMode)?.name||'Modo')}
 function pcPublicModes(){pcModesInit();const all={normal:state.activeMode==='normal'?pcSnapshot():(state.modeData.normal||PC_MODE_DEFAULT())};for(const m of state.customModes)all[m.id]=state.activeMode===m.id?pcSnapshot():(state.modeData[m.id]||PC_MODE_DEFAULT());return all}
 function pcCleanFirestore(value){if(value===undefined)return null;if(value===null||typeof value!=='object')return typeof value==='number'&&!Number.isFinite(value)?0:value;if(Array.isArray(value))return value.map(pcCleanFirestore);const out={};for(const [k,v] of Object.entries(value)){if(v!==undefined)out[k]=pcCleanFirestore(v)}return out}
@@ -1999,7 +1999,10 @@ const PC_CLOUD_BASE='https://divine-frog-f5beanalista-cloud.junhodorval.workers.
 async function pcMovePhotosToCloud(){
 const user=window.firebase?.auth?.().currentUser;
 if(!user)throw Error('Entre com sua conta Firebase antes de enviar fotos para a nuvem.');
+const original=state,modalidade=state.activeMode;
 const token=await user.getIdToken();
+const check=()=>{if(state!==original||state.activeMode!==modalidade||uid()!==user.uid)throw Error('Conta alterada. Envio interrompido.')};
+check();
 const cache=new Map();let count=0;
 async function walk(obj){
 if(!obj||typeof obj!=='object')return;
@@ -2011,13 +2014,15 @@ const match=/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(val);
 if(!match)continue;
 let mime=match[1],data=match[2];
 if(data.length*3/4>300*1024)throw Error('Uma foto ultrapassa 300 KB. Reduza a imagem e tente novamente.');
-notice('Enviando fotos ao ANALISTA CLOUD: '+(++count)+'...');
+check();notice('Enviando fotos ao ANALISTA CLOUD: '+(++count)+'...');
 const response=await fetch(PC_CLOUD_BASE+'/api/upload',{
 method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
 body:JSON.stringify({name:'ponto-corrido-'+Date.now()+'-'+count+'.jpg',mime,data})
 });
 let result;try{result=await response.json()}catch{throw Error('Falha de conexão com o ANALISTA CLOUD.');}
 if(!response.ok)throw Error('ANALISTA CLOUD: '+(result.error||response.status));
+check();
+if(typeof result?.url!=='string'||!/^https:\/\//i.test(result.url))throw Error('Endereço da foto inválido. A imagem local foi preservada.');
 cache.set(val,result.url);obj[key]=result.url;
 }else if(val&&typeof val==='object')await walk(val);
 }
@@ -2026,10 +2031,10 @@ await walk(state);
 return count;
 }
 async function persist(type='save',syncPublic=true){
-const initialUser=uid();
+const initialUser=uid(),original=state,mode=state.activeMode;
 state.clientUpdatedAt=Date.now();
 saveLocal();
-try{await pcMovePhotosToCloud();if(uid()!==initialUser)return false;saveLocal();}
+try{await pcMovePhotosToCloud();if(uid()!==initialUser||state!==original||state.activeMode!==mode)return false;saveLocal();}
 catch(e){notice('Não foi possível enviar fotos à nuvem: '+(window.APErro?APErro(e):e.message)+'; os dados locais foram mantidos.');return false;}
 const u=uid();
 if(!u||!db()){notice('Salvo neste aparelho. Entre na conta para sincronizar.');return false;}
@@ -2042,6 +2047,7 @@ if(new Blob([JSON.stringify({...record,updatedAt:null})]).size>850000)
 throw Error('Dados grandes demais para o Firestore. Reduza as fotos ou use links do ANALISTA CLOUD.');
 await db().collection('pontoCorrido').doc(u).set(record,{merge:false});
 }catch(e){notice('Salvo neste aparelho, mas não sincronizou: '+(window.APErro?APErro(e):(e.code||e.message)));return false;}
+if(uid()!==u||state!==original||state.activeMode!==mode)return false;
 notice('Configurações salvas no Firebase e neste aparelho.');
 try{
 if(syncPublic&&uid()===u){
@@ -2155,7 +2161,7 @@ const active=pcActive(),days=pcSeasonDays(),dates=[...new Set(days.map(d=>d.date
 body=`<div class="apPcCard"><h2>📅 Temporadas e meses</h2><p class="apPcMuted">Crie uma temporada, escolha as datas e registre os treinos nos dias correspondentes. O ranking geral soma todos os dias da temporada, sem apagar o histórico.</p><label>Nome da temporada<input id="pcSeasonName" placeholder="Ex.: X-Treino Novembro"></label><label>Data inicial<input id="pcSeasonStart" type="date"></label><label>Data final<input id="pcSeasonEnd" type="date"></label><button data-act="pcCreateSeason">➕ Criar temporada</button><h3>Minhas temporadas</h3>${pcSeasons().map(ss=>`<div class="pcSeasonItem"><b>${esc(ss.name)}</b><small>${esc(ss.start||'')} até ${esc(ss.end||'')}</small><button data-act="pcSelectSeason" data-id="${esc(ss.id)}" class="${ss.id===state.activeSeasonId?'':'secondary'}">${ss.id===state.activeSeasonId?'✓ Selecionada':'Selecionar'}</button><button data-act="pcEditSeason" data-id="${esc(ss.id)}" class="secondary">✏️ Editar</button><button data-act="pcDeleteSeason" data-id="${esc(ss.id)}" class="secondary" style="border-color:#a84454;color:#ffb6c0">🗑️ Excluir</button></div>`).join('')||'<p>Crie a primeira temporada. As rodadas antigas continuam no histórico.</p>'}<div id="pcSeasonEditor" hidden class="apPcCard"><h3>✏️ Editar temporada</h3><input type="hidden" id="pcEditSeasonId"><label>Nome<input id="pcEditSeasonName"></label><label>Data inicial<input type="date" id="pcEditSeasonStart"></label><label>Data final<input type="date" id="pcEditSeasonEnd"></label><label>Banner opcional<input type="file" id="pcEditSeasonBanner" accept="image/*"></label><button data-act="pcSaveSeason">💾 Salvar alterações</button><button data-act="pcCancelSeason" class="secondary">Cancelar</button></div></div>
  <div class="apPcCard"><h3>🏆 ${active?esc(active.name):'Treinos já cadastrados'}</h3><p class="apPcMuted">${active?'Temporada selecionada.':'Selecione uma temporada para organizar os dias.'}</p><button data-tab="dias">➕ Adicionar tabela de um dia</button><div class="pcSeasonFilter"><label>Selecionar dia<select id="pcOwnerDay"><option value="">Todos os dias (geral)</option>${dates.map(d=>`<option value="${esc(d)}">${esc(d.split('-').reverse().join('/'))}</option>`).join('')}</select></label></div><div id="pcOwnerResults">${pcResultsTable(pcDayRows(days))}</div><h3>📚 Treinos registrados</h3>${days.map(d=>`<div class="apPcRow"><b>${esc(d.date||'Sem data')} · ${esc(d.name||'Treino')}</b><button data-act="editday" data-id="${esc(d.id)}">✏️ Editar</button></div>`).join('')||'<p>Nenhum treino nesta temporada.</p>'}</div><h3>🔗 Vincular quedas e treinos à temporada</h3><p class="apPcMuted">Escolha a temporada de destino. Cada queda entra uma única vez; mover não duplica pontos.</p>${[...(state.matches||[]).map(m=>({id:m.id,date:m.date||'',name:'Queda '+(m.round||'')+' · '+(m.map||''),seasonId:m.seasonId||'',kind:'match'})),...(state.manualDays||[]).map(d=>({id:d.id,date:d.date||'',name:d.name||'Treino',seasonId:d.seasonId||'',kind:'day'}))].map(x=>`<div class="apPcRow pcV14Assign"><div><b>${esc(x.name)}</b><small>${esc(x.date)}</small></div><select data-assign-season="${esc(x.id)}" data-kind="${x.kind}"><option value="">Sem temporada</option>${pcSeasons().map(ss=>`<option value="${esc(ss.id)}" ${ss.id===x.seasonId?'selected':''}>${esc(ss.name)}</option>`).join('')}</select><button data-act="pcAssignSeason" data-id="${esc(x.id)}" data-kind="${x.kind}">💾 Vincular</button></div>`).join('')||'<p>Nenhuma queda ou treino cadastrado.</p>'}</div>`;
 }
-if(tab==='times')body=`<div class="apPcCard"><h3>🛡️ Inscrição de equipe</h3><p class="apPcHint">Nome, logo, banner e jogadores são opcionais. Toque uma vez em REGISTRAR TIME: as fotos vão para a nuvem e o cadastro é sincronizado.</p><label>Nome do time (opcional)<input id="apPcTeamName" placeholder="Ex.: TRUPE FANTASMA (ou deixar vazio)" autocomplete="off"></label><label>📷 Escolher logo do time na galeria<input id="apPcTeamLogo" type="file" accept="image/*"></label><label>🖼️ Escolher banner do time (opcional)<input id="apPcTeamBanner" type="file" accept="image/*"></label><h3>👥 Jogadores (até 8)</h3><p class="apPcHint">🎮 Foto opcional: sem foto, o jogador recebe automaticamente um avatar gamer leve inspirado nos personagens do Free Fire. Isso evita carregar muitas imagens no Firebase.</p>${draftPlayers.map((p,i)=>`<div class="apPcPlayerField">${p.photo?`<img loading="lazy" decoding="async" src="${esc(p.photo)}" alt="Foto">`:'<span>👤</span>'}<input data-draft-name="${i}" value="${esc(p.name)}" placeholder="Jogador ${i+1}"><button type="button" data-act="draftphoto" data-index="${i}" class="secondary">📷 Foto do jogador</button><button type="button" data-act="draftbanner" data-index="${i}" class="secondary">🖼️ Banner do jogador</button></div>`).join('')}<button class="apPcRegister" data-act="registerteam">✓ REGISTRAR TIME E PRÓXIMO</button><p class="apPcHint">Os campos serão limpos após salvar. Você pode cadastrar quantos times precisar.</p></div><h3>🏆 Equipes inscritas (${state.teams.length})</h3><div class="apPcGrid">${state.teams.map(t=>`<div class="apPcTeam">${t.banner?`<img loading="lazy" decoding="async" class="apPcTeamBanner" src="${esc(t.banner)}" alt="Banner do time">`:""}${image(t.logo)}<h3>${esc(t.name)}</h3><p>${t.players.length} jogadores</p>${t.players.map(p=>`<div class="apPcRow apPcPlayerRow">${p.photo?`<img loading="lazy" decoding="async" class="apPcPlayerPhoto" src="${esc(p.photo)}" alt="Foto">`:`<img class="apPcPlayerPhoto" loading="lazy" src="${window.apPlayerAvatar(p)}" alt="Avatar ilustrativo">`}<span class="apPcPlayerName">${esc(p.name)}</span><button data-tip="Alterar foto" aria-label="Alterar foto" data-act="photo" data-id="${t.id}" data-pid="${p.id}">📷</button></div>`).join('')}<button class="secondary" data-act="delteam" data-id="${t.id}">Excluir time</button></div>`).join('')}</div>`;
+if(tab==='times')body=`<div class="apPcCard"><h3>🛡️ Inscrição de equipe</h3><p class="apPcHint">Nome, logo, banner e jogadores são opcionais. Toque uma vez em REGISTRAR TIME: as fotos vão para a nuvem e o cadastro é sincronizado.</p><label>Nome do time (opcional)<input id="apPcTeamName" placeholder="Ex.: TRUPE FANTASMA (ou deixar vazio)" autocomplete="off"></label><label>📷 Escolher logo do time na galeria<input id="apPcTeamLogo" type="file" accept="image/*"></label><label>🖼️ Escolher banner do time (opcional)<input id="apPcTeamBanner" type="file" accept="image/*"></label><h3>👥 Jogadores (até 8)</h3><p class="apPcHint">🎮 Foto opcional: sem foto, o jogador recebe automaticamente um avatar gamer leve inspirado nos personagens do Free Fire. Isso evita carregar muitas imagens no Firebase.</p>${draftPlayers.map((p,i)=>`<div class="apPcPlayerField">${p.photo?`<img loading="lazy" decoding="async" src="${esc(p.photo)}" alt="Foto">`:'<span>👤</span>'}<input data-draft-name="${i}" value="${esc(p.name)}" placeholder="Jogador ${i+1}"><button type="button" data-act="draftphoto" data-index="${i}" class="secondary">📷 Foto do jogador</button><button type="button" data-act="draftbanner" data-index="${i}" class="secondary">🖼️ Banner do jogador</button></div>`).join('')}<button class="apPcRegister" data-act="registerteam">✓ REGISTRAR TIME E PRÓXIMO</button><p class="apPcHint">Os campos serão limpos após salvar. Limite de 64 equipes por modalidade.</p></div><h3>🏆 Equipes inscritas (${state.teams.length})</h3><div class="apPcGrid">${state.teams.map(t=>`<div class="apPcTeam">${t.banner?`<img loading="lazy" decoding="async" class="apPcTeamBanner" src="${esc(t.banner)}" alt="Banner do time">`:""}${image(t.logo)}<h3>${esc(t.name)}</h3><p>${t.players.length} jogadores</p>${t.players.map(p=>`<div class="apPcRow apPcPlayerRow">${p.photo?`<img loading="lazy" decoding="async" class="apPcPlayerPhoto" src="${esc(p.photo)}" alt="Foto">`:`<img class="apPcPlayerPhoto" loading="lazy" src="${window.apPlayerAvatar(p)}" alt="Avatar ilustrativo">`}<span class="apPcPlayerName">${esc(p.name)}</span><button data-tip="Alterar foto" aria-label="Alterar foto" data-act="photo" data-id="${t.id}" data-pid="${p.id}">📷</button></div>`).join('')}<button class="secondary" data-act="delteam" data-id="${t.id}">Excluir time</button></div>`).join('')}</div>`;
 if(tab==='rodadas')body=`<div class="apPcCard"><h3>🎮 Registrar queda</h3><p class="apPcMuted">Posição 1, 2, 3... para quem jogou. Use posição 0 e kills 0 para equipe que não jogou ou teve a queda zerada. A equipe permanece na tabela.</p><label>Rodada<input id="apPcRound" type="number" min="1" value="${state.matches.length+1}"></label><label>Data da queda<input type="date" id="apPcMatchDate" value="${new Date().toLocaleDateString('en-CA')}"></label><label>Temporada<select id="apPcMatchSeason"><option value="">Sem temporada</option>${pcSeasons().map(ss=>`<option value="${esc(ss.id)}" ${ss.id===state.activeSeasonId?'selected':''}>${esc(ss.name)}</option>`).join('')}</select></label><label>Mapa<select id="apPcMap"><option value="">Selecione o mapa da queda</option><option value="Bermuda">🏝️ Bermuda</option><option value="Purgatório">🌲 Purgatório</option><option value="Kalahari">🏜️ Kalahari</option><option value="Alpine">🏔️ Alpine</option><option value="Nova Terra">🌐 Nova Terra</option><option value="Solara">☀️ Solara</option></select></label><div id="apPcResults">${state.teams.map((t,i)=>`<div class="apPcRow"><b>${esc(t.name)}</b><label>Posição (0 = não jogou)<input type="number" min="0" max="${state.teams.length}" data-place="${t.id}" value="${i+1}"></label><label>Kills<input type="number" min="0" data-kills="${t.id}" value="0"></label></div>`).join('')}</div><button data-act="addmatch" ${!state.teams.length?'disabled':''}>Salvar queda</button></div><div class="apPcCard"><h3>Quedas registradas</h3>${state.matches.map(m=>`<div class="apPcRow">Rodada ${esc(m.round)} · ${esc(m.map)}<button data-act="delmatch" data-id="${m.id}" class="secondary">Excluir</button></div>`).join('')||'Nenhuma queda ainda.'}</div>`;
 if(tab==='direto')body=`<div class="apPcCard"><h2>⚡ Pontuação direta</h2><p class="apPcMuted">Já sabe o total de pontos e kills? Preencha diretamente. Esta aba define o total inicial da equipe. Para acrescentar pontos em dias seguintes sem substituir os anteriores, use ➕ Nova rodada manual. Equipes não cadastradas devem ser adicionadas na aba Equipes.</p>${state.teams.map(t=>{const v=state.manualTotals?.[t.id];return `<div class="apPcDirectTeam"><div class="apPcDirectHead">${t.logo?`<img loading="lazy" decoding="async" src="${esc(t.logo)}" alt="" class="apPcDirectLogo">`:''}<b>${esc(t.name)}</b>${v?'<small>✍️ Manual</small>':''}</div><div class="apPcDirectFields"><label>Pontos totais<input type="number" min="0" step="1" data-direct-points="${t.id}" value="${v?.points??''}" placeholder="Ex.: 48"></label><label>Kills totais<input type="number" min="0" step="1" data-direct-kills="${t.id}" value="${v?.kills??''}" placeholder="Ex.: 36"></label><label>Booyahs<input type="number" min="0" step="1" data-direct-booyah="${t.id}" value="${v?.booyah??''}" placeholder="Ex.: 1"></label></div><button data-act="cleardirect" data-id="${t.id}" class="secondary">↩ Usar resultado das quedas</button></div>`}).join('')||'<p>Cadastre uma equipe primeiro.</p>'}<button data-act="savedirect" ${!state.teams.length?'disabled':''}>💾 Salvar totais na tabela</button><p class="apPcMuted">O ranking e o link público serão atualizados quando os dados forem sincronizados.</p></div>`;
 if(tab==='dias')body=`<div class="apPcCard"><h2>📅 Tabela do dia</h2><p class="apPcMuted">Pontuação direta dos participantes selecionados</p><p class="apPcMuted">Selecione a data e as equipes participantes, preencha os pontos e toque em Salvar. Os campos ficam zerados para o próximo registro.</p><p class="apPcMuted">Temporada: ${esc(pcActive()?.name||"Sem temporada selecionada")} · Escolha o dia correto. </p><p class="apPcMuted">Informe apenas os pontos e kills deste registro. Os resultados anteriores continuam salvos e são somados automaticamente. Para corrigir um registro antigo, use Editar.</p><label>Data da tabela<input id="apPcDayDate" type="date" value="${new Date().toISOString().slice(0,10)}"></label><div class="apPcRow" style="flex-wrap:wrap;gap:8px"><button type="button" data-act="dayall" class="secondary">Selecionar todas</button><button type="button" data-act="daynone" class="secondary">Limpar seleção</button><span class="apPcMuted">Marque somente as equipes que participaram desta data. As demais não entram na tabela.</span></div>${state.teams.map(t=>`<div class="apPcDirectTeam" data-day-card="${t.id}"><div class="apPcDirectHead">${image(t.logo)}<b>${esc(t.name)}</b><label style="margin-left:auto;white-space:nowrap"><input type="checkbox" data-day-active="${t.id}" style="width:auto"> Participou</label></div><div class="apPcDirectFields"><label>Pontos desta rodada<input type="number" min="0" step="1" data-day-pts="${t.id}" value="0"></label><label>Kills da equipe<input type="number" min="0" step="1" data-day-kills="${t.id}" value="0"></label><label>Booyahs<input type="number" min="0" step="1" data-day-booyah="${t.id}" value="0"></label></div><details><summary>🎯 Kills de cada jogador (editar)</summary>${(t.players||[]).map(p=>`<label>${esc(p.name)}<input type="number" min="0" step="1" data-day-player="${t.id}|${p.id}" value="0"></label>`).join('')||'<p>Cadastre os jogadores na aba Equipes.</p>'}</details></div>`).join('')}<button data-act="saveday">💾 Finalizar e salvar tabela do dia</button></div><div class="apPcCard"><h3>📚 Tabelas dos dias salvos</h3>${(state.manualDays||[]).map((d,i)=>`<div class="apPcRow"><span>📅 ${esc(d.date||'Sem data')}</span><button data-act="editday" data-id="${esc(d.id)}">✏️ Editar pontos e kills</button><button data-act="delday" data-id="${esc(d.id)}" class="secondary">Excluir</button></div>`).join('')||'<p class="apPcMuted">Nenhuma tabela do dia registrada.</p>'}</div>`;
@@ -2220,10 +2226,37 @@ if(a==='pcSaveSeason'){const ss=pcSeasons().find(x=>x.id===root.querySelector('#
 if(a==='pcAssignSeason'){const idValue=btn.dataset.id,kind=btn.dataset.kind,collection=kind==='match'?state.matches:state.manualDays;const entry=(collection||[]).find(x=>x.id===idValue);if(!entry)return notice('Registro não encontrado.');const dest=root.querySelector(`[data-assign-season="${idValue}"][data-kind="${kind}"]`)?.value||'';if(dest&&!pcSeasons().some(ss=>ss.id===dest))return notice('Temporada inválida.');entry.seasonId=dest;saveLocal();render();notice('Registro vinculado. Sincronizando...');persist('queda vinculada à temporada').catch(err=>notice(err.message));return}
 if(a==='info'){try{const f=$('#apPcBanner').files[0];if(f)state.banner=await readImage(f)}catch(err){return notice(err.message)}state.name=$('#apPcName').value.trim()||'Campeonato';state.start=$('#apPcStart').value;state.end=$('#apPcEnd').value;state.schedule=$('#apPcSchedule')?.value||'';state.themeColor=$('#apPcTheme')?.value||'#18c8ff';await persist('campeonato atualizado');render();return}
 if(a==='new'){if(!await (window.APUI?APUI.confirmarPerigo:confirm)('Criar novo campeonato? O campeonato atual será substituído neste módulo.'))return;state={id:id(),name:'Novo campeonato',banner:'',posterBackground:'',start:'',end:'',teams:[],matches:[],manualTotals:{},scores:[12,9,8,7,6,5,4,3,2,1,0,0],killPoint:1,themeColor:'#18c8ff',schedule:''};await persist('novo campeonato');render();return}
-if(a==='draftbanner'){const i=Number(btn.dataset.index),input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{try{draftPlayers[i].banner=await readImage(input.files[0]);root.querySelectorAll('[data-draft-name]').forEach(x=>draftPlayers[+x.dataset.draftName].name=x.value);render();notice('Banner do jogador selecionado.')}catch(e){notice(e.message)}};input.click();return}
-if(a==='draftphoto'){
-const i=Number(btn.dataset.index),input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{try{draftPlayers[i].photo=await readImage(input.files[0]);const fields=[...root.querySelectorAll('[data-draft-name]')];fields.forEach(x=>draftPlayers[+x.dataset.draftName].name=x.value);render()}catch(e){notice(e.message)}};input.click();return}
+if(a==='draftbanner'||a==='draftphoto'){
+ const i=Number(btn.dataset.index),input=document.createElement('input'),draft=draftPlayers;
+ const conferir=equipePendente();
+ input.type='file';input.accept='image/*';
+ input.onchange=async()=>{
+  if(!input.files?.length)return;
+  try{
+   const src=await readImage(input.files[0]);
+   if(!btn.isConnected||draft!==draftPlayers||conferir())return;
+   if(a==='draftphoto'){
+    const img=document.createElement('img');img.alt='Foto';img.src=src;
+    btn.closest('.apPcPlayerField').firstElementChild.replaceWith(img);
+    draft[i].photo=src;
+   }else{
+    draft[i].banner=src;btn.textContent='Trocar banner do jogador';
+   }
+  }catch(e){notice(e.message)}
+ };
+ input.click();return
+}
+function equipePendente(){
+ const u=uid(),origem=state,modo=state.activeMode,lista=state.teams;
+ return ()=>{
+  if(uid()!==u||state!==origem||state.activeMode!==modo||lista!==state.teams)return 'Conta ou modalidade alterada. Abra a equipe novamente.';
+  if(lista.length>=64)return 'Limite de 64 equipes atingido nesta modalidade.';
+  return '';
+ };
+}
 if(a==='registerteam'){
+const conferir=equipePendente();
+if(conferir())return notice(conferir());
 if(btn.dataset.busy==='1')return;
 btn.dataset.busy='1';btn.disabled=true;
 const oldLabel=btn.textContent;btn.textContent='⏳ Registrando e enviando fotos...';
@@ -2238,6 +2271,7 @@ const logoFile=$('#apPcTeamLogo')?.files?.[0];
 const bannerFile=$('#apPcTeamBanner')?.files?.[0];
 if(logoFile)logo=await readImage(logoFile);
 if(bannerFile)banner=await readImage(bannerFile);
+if(conferir())return notice(conferir());
 inserted={id:id(),name,logo,banner,players};
 state.teams.push(inserted);
 saveLocal();
@@ -2309,7 +2343,7 @@ if(!blob)return notice('Não foi possível gerar a imagem.');
 const file=new File([blob],'ranking-ponto-corrido.png',{type:'image/png'});
 if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:state.name})}catch(e){}}
 else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);notice('Imagem do ranking baixada. Compartilhe no WhatsApp.')}return}
-if(a==='addteam'){const name=$('#apPcTeamName').value.trim()||('TIME '+(state.teams.length+1));let logo='';try{logo=await readImage($('#apPcTeamLogo').files[0])}catch(err){return notice(err.message)}state.teams.push({id:id(),name,logo,players:[]});await persist('equipe cadastrada');render();return}
+if(a==='addteam'){const conferir=equipePendente();if(conferir())return notice(conferir());const name=$('#apPcTeamName').value.trim()||('TIME '+(state.teams.length+1));let logo='';try{logo=await readImage($('#apPcTeamLogo').files[0])}catch(err){return notice(err.message)}if(conferir())return notice(conferir());state.teams.push({id:id(),name,logo,players:[]});await persist('equipe cadastrada');render();return}
 if(a==='delteam'){if(!await (window.APUI?APUI.confirmarPerigo:confirm)('Excluir equipe e seus jogadores?'))return;state.teams=state.teams.filter(t=>t.id!==btn.dataset.id);await persist('equipe excluída');render();return}
 if(a==='player'){const name=prompt('Nome do jogador:');if(!name?.trim())return;const team=state.teams.find(t=>t.id===btn.dataset.id);team?.players.push({id:id(),name:name.trim(),photo:''});await persist('jogador cadastrado');render();return}
 if(a==='photo'){const t=state.teams.find(t=>t.id===btn.dataset.id);const p=t?.players.find(p=>p.id===btn.dataset.pid);if(!p)return;const input=document.createElement('input');input.type='file';input.accept='image/*';input.onchange=async()=>{try{p.photo=await readImage(input.files[0]);await persist('foto de jogador atualizada');render()}catch(e){notice(e.message)}};input.click();return}
@@ -4733,7 +4767,7 @@ async function apParticipante(){
 }
 function apVagas(sn,e,cc){
  const k=window.__APXCK,l=[];
- sn.forEach(d=>{const x=d.data();if(x.status==='confirmado'&&x.ciclo===cc.data&&!k.suspensoAtivo(e,d.id))l.push({id:d.id,em:k.tms(x.em)})});
+ sn.forEach(d=>{const x=d.data();if(x.status==='confirmado'&&x.ciclo===cc.data&&(!Array.isArray(e.teamIds)||e.teamIds.includes(d.id))&&!k.suspensoAtivo(e,d.id))l.push({id:d.id,em:k.tms(x.em)})});
  return k.ordenar(l,e,cc).slice(0,Number(e.vagas)||64).map(x=>x.id)
 }
 function apJanela(evento){
@@ -5184,18 +5218,18 @@ var f=document.getElementById('apx-cf');var KC='apx_cod_'+id+'_'+t.id,KF='apx_fo
 if(cod&&/^[A-Z0-9]{4,10}$/.test(String(cod).toUpperCase())){var ci=f.elements.c;ci.value=String(cod).toUpperCase();ci.readOnly=true;var lb=ci.closest('label');if(lb){var nt=document.createElement('small');nt.className='apx-cod-salvo';nt.innerHTML='🔑 Código salvo neste aparelho · <button type="button" class="apx-link-btn">trocar</button>';lb.appendChild(nt);nt.querySelector('button').onclick=function(){ci.readOnly=false;ci.value='';ci.focus();X.lsSet(KC,'');nt.remove()}}}})();
 document.dispatchEvent(new CustomEvent('ap-formulario-ck',{detail:f}));
 var elenco=null,u0=null;try{u0=firebase.auth().currentUser}catch(e){} if(CT&&CT.elencoCarregar&&u0&&!u0.isAnonymous&&id.indexOf('pc-'+u0.uid)===0)CT.elencoCarregar(fs,id,t,f,function(x){elenco=x});
-var grava=function(dados,el){var b=fs.batch(),ref=fs.collection('pcCheckin').doc(id),pres={publica:true,teamId:t.id,status:dados.status,ciclo:dados.ciclo,em:firebase.firestore.FieldValue.serverTimestamp()};var dsel=window.APXK&&APXK.datasSel?APXK.datasSel(e,cc):null;if(dsel&&dados.status==='confirmado'){dados.datas=dsel;pres.datas=dsel}b.set(ref.collection('confirmacoes').doc(t.id),dados);b.set(ref.collection('presenca').doc(t.id),pres);if(el)b.set(ref.collection('elencos').doc(t.id),el);return b.commit()};
+var grava=function(dados,el){var b=fs.batch(),ref=fs.collection('pcCheckin').doc(id),pres={publica:true,teamId:t.id,status:dados.status,ciclo:dados.ciclo,em:firebase.firestore.FieldValue.serverTimestamp()};var dsel=window.APXK&&APXK.datasSel?APXK.datasSel(e,cc):null;if(dsel&&dados.status==='confirmado'){if(!dsel.length)return Promise.reject({code:'sem-data'});dados.datas=dsel;pres.datas=dsel}b.set(ref.collection('confirmacoes').doc(t.id),dados);b.set(ref.collection('presenca').doc(t.id),pres);if(el)b.set(ref.collection('elencos').doc(t.id),el);return b.commit()};
 var grava0=grava;grava=function(dados,el){var pl=dados&&dados.codigo;return grava0(Object.assign({},dados,{codigo:APXHash.hcod(id,t.id,pl)}),el)};
 document.getElementById('apx-cf-fora').onclick=function(){var er=document.getElementById('apx-cf-erro'),c=String(f.elements.c.value||'').trim().toUpperCase(),mot=String((f.elements.mot||{}).value||'').slice(0,60);if(!/^[A-Z0-9]{4,10}$/.test(c)){er.textContent='Para desmarcar, digite o código do time.';return}var bq2=tentBloq(id,t.id);if(bq2){er.textContent='Muitas tentativas com código errado. Espere '+bq2+' min.';return}er.textContent='Enviando…';
 if(f.dataset.env)return;f.dataset.env='1';P.comTempo(grava(Object.assign({teamId:t.id,equipe:t.nome,jogadores:[],reserva:'',capitao:String(f.elements.cap.value||'').trim(),whatsapp:'',codigo:c,ciclo:cc.data,status:'fora',em:firebase.firestore.FieldValue.serverTimestamp()},mot?{motivo:mot}:{})))
-.then(function(){salvaMeu(c,'fora');P.pagina(cab+'<div class="apx-card" style="text-align:center"><h3>❌ '+esc(t.nome)+' desmarcado</h3><p>Se der para jogar, abra o link de novo e confirme até o horário limite.</p></div>')}).catch(function(x2){delete f.dataset.env;er.textContent=/permission/.test(x2&&x2.code)?(tentErro(id,t.id),'Código errado para este time, ou o check-in fechou.'):'Sem conexão. Tente de novo.'})};
+.then(function(){salvaMeu(c,'fora');P.pagina(cab+'<div class="apx-card" style="text-align:center"><h3>❌ '+esc(t.nome)+' desmarcado</h3><p>Se der para jogar, abra o link de novo e confirme até o horário limite.</p></div>')}).catch(function(x2){delete f.dataset.env;er.textContent=x2?.code==='sem-data'?'Selecione pelo menos um dia disponível.':/permission/.test(x2&&x2.code)?(tentErro(id,t.id),'Código errado para este time, ou o check-in fechou.'):'Sem conexão. Tente de novo.'})};
 f.onsubmit=function(x){x.preventDefault();var v=function(n){return String(f.elements[n].value||'').trim()},er=document.getElementById('apx-cf-erro');if(v('site')){er.textContent='Enviando…';return}var js=[v('j1'),v('j2'),v('j3'),v('j4')],c=v('c').toUpperCase();
 if(js.some(function(j){return j.length<2||j.length>20}))return er.textContent='Cada jogador precisa de um nome de 2 a 20 caracteres.';if(!v('cap'))return er.textContent='Informe o capitão.';if((zapNum(v('zap')).length<12||zapNum(v('zap')).length>13))return er.textContent='Informe o WhatsApp com DDD.';if(!/^[A-Z0-9]{4,10}$/.test(c))return er.textContent='O código tem de 4 a 10 letras/números. Peça ao organizador.';
 if(f.elements.aceite&&!f.elements.aceite.checked)return er.textContent='Marque que leu e aceita o regulamento.';var ids=[v('i1'),v('i2'),v('i3'),v('i4')].map(function(x){return x.replace(/\D/g,'').slice(0,12)});
 var bq=tentBloq(id,t.id);if(bq)return er.textContent='Muitas tentativas com código errado. Espere '+bq+' min e confira o código com o organizador.';if(f.dataset.env)return;f.dataset.env='1';er.textContent='Enviando…';var dd={teamId:t.id,equipe:t.nome,jogadores:js,reserva:v('r'),capitao:v('cap'),whatsapp:zapNum(v('zap')).slice(0,13),codigo:c,ciclo:cc.data,status:'confirmado',em:firebase.firestore.FieldValue.serverTimestamp()};if(ids.some(Boolean))dd.ids=ids;if(f.elements.aceite)dd.aceite=true;
 var el2=elenco&&CT&&CT.elencoNovo?CT.elencoNovo(elenco,js.concat(v('r')?[v('r')]:[]),ids.concat(['']),t.id):null;P.comTempo(grava(dd,el2))
 .then(function(){salvaMeu(c,'confirmado');P.pagina(cab+'<div id="apx-meu-time"></div><div class="apx-card" style="text-align:center">'+img(t.logo,'apx-foto','')+'<h3>✅ '+esc(t.nome)+' confirmado!</h3><p>'+js.map(esc).join(' · ')+'</p><p><small>Mudou de ideia? Abra o link de novo e toque em Desmarcar.</small></p></div>');presenca(fs,id,e,cc)})
-.catch(function(x2){delete f.dataset.env;er.textContent=/permission/.test(x2&&x2.code)?(tentErro(id,t.id),'Código errado para este time, ou o check-in fechou.'):(P.redeFalhou(x2)?'Sem internet. Confira a conexão e toque em Confirmar de novo.':'Não deu certo. Tente de novo.')})}};
+.catch(function(x2){delete f.dataset.env;er.textContent=x2?.code==='sem-data'?'Selecione pelo menos um dia disponível.':/permission/.test(x2&&x2.code)?(tentErro(id,t.id),'Código errado para este time, ou o check-in fechou.'):(P.redeFalhou(x2)?'Sem internet. Confira a conexão e toque em Confirmar de novo.':'Não deu certo. Tente de novo.')})}};
 document.getElementById('apx-novo-btn').onclick=function(){
 area.innerHTML='<div class="apx-card"><h3>🆕 Inscrever meu time</h3><p>O organizador recebe sua inscrição e registra o time.</p><form class="apx-form" id="apx-nf"><input name="site" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><label>Nome do time<input name="nome" maxlength="40" required></label><label>Logo do time<input type="file" name="logo" accept="image/*" required></label><label>Banner do time (opcional)<input type="file" name="ban" accept="image/*"></label>'+[1,2,3,4].map(function(i){return '<div class="apx-jog"><label>Jogador '+i+'<input name="j'+i+'" maxlength="30" required></label><label class="apx-foto-in">📷 Foto (galeria, opcional)<input type="file" name="f'+i+'" accept="image/*"></label></div>'}).join('')+'<label>Reserva (opcional)<input name="r" maxlength="30"></label><label>Capitão<input name="cap" maxlength="40" required></label><label>WhatsApp do capitão (o organizador usa para te avisar)<input name="zap" maxlength="20" inputmode="tel" required placeholder="(11) 90000-0000"></label><p class="apx-erro" id="apx-nf-erro"></p><button type="submit" class="apx-prim">📨 Enviar inscrição</button></form></div>';foco();
 var f=document.getElementById('apx-nf');document.dispatchEvent(new CustomEvent('ap-formulario-ck',{detail:f}));f.onsubmit=function(x){x.preventDefault();var v=function(n){return String(f.elements[n].value||'').trim()},er=document.getElementById('apx-nf-erro'),js=[v('j1'),v('j2'),v('j3'),v('j4')];if(v('site')){er.textContent='Enviando…';return}
@@ -5206,7 +5240,7 @@ if(im[0].length>200000||im[1].length>400000)throw new Error('Imagem muito grande
 const a=await apParticipante();var nref=a.fs.collection('pcCheckin').doc(id).collection('inscricoes').doc(),bt=a.fs.batch();bt.set(nref,{autor:a.uid,nome:v('nome'),logo:im[0],banner:im[1],fotos:im.slice(2),jogadores:js,reserva:v('r'),capitao:v('cap'),ciclo:cc.data,status:'pendente',em:firebase.firestore.FieldValue.serverTimestamp()});bt.set(nref.collection('priv').doc('contato'),{whatsapp:zapNum(v('zap')).slice(0,13)});
 return P.comTempo(bt.commit().then(function(){return nref}),20000)})
 .then(function(ref){X.lsSet('apx_insc_'+id,JSON.stringify({autenticado:true,id:ref&&ref.id,nome:v('nome')}));P.pagina(cab+'<div id="apx-meu-status"></div>');acompanhar(ref.firestore,id,e,true)})
-.catch(function(x2){btn.disabled=false;delete f.dataset.env;er.textContent=/permission/.test(x2&&x2.code)?'O check-in fechou ou a inscrição não foi aceita.':(P.redeFalhou(x2)?'Sem internet. Confira a conexão e envie de novo.':(x2&&x2.message)||'Não deu certo.')})}};
+.catch(function(x2){btn.disabled=false;delete f.dataset.env;er.textContent=x2?.code==='sem-data'?'Selecione pelo menos um dia disponível.':/permission/.test(x2&&x2.code)?'O check-in fechou ou a inscrição não foi aceita.':(P.redeFalhou(x2)?'Sem internet. Confira a conexão e envie de novo.':(x2&&x2.message)||'Não deu certo.')})}};
 acompanhar(fs,id,e);vivo(fs,id,e);presenca(fs,id,e,cc);if(CT&&CT.pubMontar)CT.pubMontar(fs,id,e,cc);
 (function(){try{var u=new URL(location.href),qt=u.searchParams.get('t'),qk=String(new URLSearchParams(u.hash.slice(1)).get('k')||u.searchParams.get('k')||'').trim().toUpperCase();if(!qt)return;if(/^[A-Z0-9]{4,10}$/.test(qk))X.lsSet('apx_cod_'+id+'_'+qt,qk);u.hash='';u.searchParams.delete('k');u.searchParams.delete('t');history.replaceState(null,'',u.toString());
 setTimeout(function(){var bt=document.querySelector('.apx-pc-time[data-t="'+qt.replace(/["\\]/g,'')+'"]');if(bt)bt.click()},350)}catch(x){}})();
@@ -5770,7 +5804,7 @@ function roteiro(e,cc){var fm=e&&e.formato;if(!fm||!N(fm.quedas))return [];var n
 for(var i=0;i<n;i++)o.push({q:i+1,mapa:ms[i]||ms[i%(ms.length||1)]||'',t:ini0?ini0+i*iv*60000:0});return o}
 var UI={aba:lsGet('apx_cc_aba')||'times',filtro:'todos',busca:'',arr:null,pend:false,grupos:null,presC:null,presSel:null,cacheQ:{},justDrag:0};
 function calc(){var k=K(),ev=k.ev(),priv=k.priv()||{},conf=k.conf()||{},ts=k.times(),cc=ev?k.ciclo(ev):null,cic=cc?cc.data:'',vg=ev?N(ev.vagas):0;
-var lst=ts.filter(function(t){var c=conf[t.id];return c&&c.ciclo===cic&&c.status!=='fora'}).map(function(t){return{id:t.id,em:k.tms(conf[t.id].em)}});lst=k.ordenar(lst,ev,cc);var ordem=lst.map(function(x){return x.id});
+var lst=ts.filter(function(t){var c=conf[t.id];return c&&c.ciclo===cic&&c.status==='confirmado'&&!k.suspensoAtivo(ev,t.id)}).map(function(t){return{id:t.id,em:k.tms(conf[t.id].em)}});lst=k.ordenar(lst,ev,cc);var ordem=lst.map(function(x){return x.id});
 var tmap={};ts.forEach(function(t){tmap[t.id]=t});
 return{k:k,ev:ev,priv:priv,conf:conf,ts:ts,tmap:tmap,cc:cc,cic:cic,vg:vg,vaga:vg?ordem.slice(0,vg):ordem,espera:vg?ordem.slice(vg):[],
 fora:ts.filter(function(t){var c=conf[t.id];return c&&c.ciclo===cic&&c.status==='fora'}).map(function(t){return t.id}),
@@ -6904,7 +6938,7 @@ function formHtml(x,novoCk){var e=x&&x.ev||{},mod=x?x.mod:'intensivo',ds=Array.i
 return '<div class="apx apxk-form">'+(novoCk?'<label>Modalidade<select id="apxk-f-mod">'+['intensivo','dia_temporada','liga','outro'].map(function(m){return '<option value="'+m+'"'+(m===mod?' selected':'')+'>'+nomeMod(m)+'</option>'}).join('')+'</select></label>':'')+
 '<label>Nome<input id="apxk-f-nome" maxlength="40" value="'+esc(x?x.nome:'Intensivo')+'"></label>'+
 '<div class="apxk-duo"><label>Hora do treino<input id="apxk-f-hora" type="time" value="'+esc(e.hora||'20:00')+'"></label><label>Fecha às<input id="apxk-f-fecha" type="time" value="'+esc(e.fecha||'19:30')+'"></label></div>'+
-'<label>Vagas<input id="apxk-f-vagas" type="number" min="1" max="64" value="'+(N(e.vagas)||12)+'"></label>'+
+'<label>Vagas (0 = sem limite)<input id="apxk-f-vagas" type="number" min="0" max="64" value="'+(e.vagas==null?12:N(e.vagas))+'"></label>'+
 '<label>Datas (Intensivo e Temporada: o time escolhe os dias)<span class="apxk-duo"><input id="apxk-f-data" type="date"><button type="button" id="apxk-f-add">+ Data</button></span></label>'+
 '<div class="apxk-chips" id="apxk-f-datas">'+ds.map(chip).join('')+'</div><p class="apxk-erro" id="apxk-f-erro" role="alert"></p></div>'}
 function chip(d){return '<button type="button" class="apxk-chip" data-d="'+esc(d)+'" aria-label="Tirar '+esc(dBR(d))+'">'+esc(dBR(d))+'</button>'}
@@ -6912,26 +6946,68 @@ function ligarForm(){var add=document.getElementById('apxk-f-add'),box=document.
 add.onclick=function(){var v=document.getElementById('apxk-f-data').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||box.querySelector('[data-d="'+v+'"]'))return;box.insertAdjacentHTML('beforeend',chip(v));var l=[].slice.call(box.children).sort(function(a,b){return a.dataset.d<b.dataset.d?-1:1});l.forEach(function(c){box.appendChild(c)})};
 box.onclick=function(ev){var c=ev.target.closest('[data-d]');if(c)c.remove()}}
 function lerForm(){var g=function(i){var el=document.getElementById(i);return el?el.value:''},erro=document.getElementById('apxk-f-erro');
-var o={mod:g('apxk-f-mod'),nome:g('apxk-f-nome').trim().slice(0,40),hora:g('apxk-f-hora'),fecha:g('apxk-f-fecha'),vagas:Math.max(1,Math.min(64,N(g('apxk-f-vagas'))||12)),datas:[].map.call(document.querySelectorAll('#apxk-f-datas [data-d]'),function(c){return c.dataset.d}).slice(0,31)};
+var o={mod:g('apxk-f-mod'),nome:g('apxk-f-nome').trim().slice(0,40),hora:g('apxk-f-hora'),fecha:g('apxk-f-fecha'),vagas:Math.max(0,Math.min(64,Math.trunc(N(g('apxk-f-vagas'))))),datas:[].map.call(document.querySelectorAll('#apxk-f-datas [data-d]'),function(c){return c.dataset.d}).slice(0,31)};
 var msg=!o.nome?'Dê um nome.':!/^\d\d:\d\d$/.test(o.hora)||!/^\d\d:\d\d$/.test(o.fecha)?'Preencha a hora e o fechamento.':!o.datas.length?'Adicione pelo menos uma data.':'';
 if(msg){if(erro)erro.textContent=msg;return null}return o}
+function salvarModalidade(fs,base,x,o){
+ const col=fs.collection('pcCheckin'),raiz=col.doc(base);
+ return fs.runTransaction(async tx=>{
+  const principal=await tx.get(raiz);
+  if(!principal.exists)throw {local:'Salve o cronograma diário primeiro.'};
+  const e=principal.data(),lista=Array.isArray(e.checkins)?e.checkins.slice():[];
+  if(!x&&lista.length>=11)throw {local:'Limite de 12 check-ins.'};
+  let chave=x?.k,ref;
+  if(x){
+   if(!lista.some(t=>t.k===chave)||x.id!==idDe(base,chave))throw {local:'A lista mudou. Reabra o check-in.'};
+   ref=col.doc(x.id);
+  }else{
+   chave=KEYM[o.mod]||o.mod;
+   ref=col.doc(idDe(base,chave));
+   // Um evento removido da lista conserva o histórico e o link original.
+   if(lista.some(t=>t.k===chave)||(await tx.get(ref)).exists){
+    chave='m'+Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>b.toString(16).padStart(2,'0')).join('');
+    ref=col.doc(idDe(base,chave));
+    if((await tx.get(ref)).exists)throw {local:'Tente criar o evento novamente.'};
+   }
+  }
+  if(!o){
+   tx.update(ref,{ativo:false});
+   tx.update(raiz,{checkins:lista.filter(t=>t.k!==chave)});
+   return chave;
+  }
+  const dados={treino:o.nome,hora:o.hora,fecha:o.fecha,vagas:o.vagas,datas:o.datas.slice().sort()};
+  if(x){
+   dados.janelas=apJanela({...dados,ativo:true});
+   tx.update(ref,dados);
+   tx.update(raiz,{checkins:lista.map(t=>t.k===chave?{...t,nome:o.nome}:t)});
+  }else{
+   const equipes=e.equipes||[];
+   Object.assign(dados,{nome:e.nome||'',mod:o.mod,ativo:true,equipes,teamIds:equipes.map(t=>t.id)});
+   for(const f of ['regras','sobre','premio','formato'])if(e[f]!=null)dados[f]=e[f];
+   dados.janelas=apJanela(dados);
+   tx.set(ref,dados);
+   tx.update(raiz,{checkins:lista.concat({k:chave,mod:o.mod,nome:o.nome})});
+  }
+  return chave;
+ });
+}
 function novo(base){var fs=db(),k=K();setTimeout(ligarForm,50);
 APUI.modal({titulo:'+ Novo check-in',html:formHtml(null,true),botoes:[{texto:'Cancelar',tipo:'normal'},{texto:'Criar',tipo:'primario',acao:function(){var o=lerForm();if(!o)return false;
-return fs.collection('pcCheckin').doc(base).get().then(function(d){var e=d.exists?d.data():{},lst=Array.isArray(e.checkins)?e.checkins.slice():[];if(lst.length>=11){X.T('Limite de 12 check-ins.','aviso');return false}
-var raiz=KEYM[o.mod]||o.mod,kk=raiz,i=2;while(lst.some(function(y){return y.k===kk}))kk=raiz+(i++);
-var doc={nome:e.nome||'',treino:o.nome,mod:o.mod,hora:o.hora,fecha:o.fecha,datas:o.datas.sort(),vagas:o.vagas,ativo:true,equipes:e.equipes||[],teamIds:(e.equipes||[]).map(t=>t.id)};
-['regras','sobre','premio','formato'].forEach(function(f){if(e[f]!=null)doc[f]=e[f]});
-lst.push({k:kk,mod:o.mod,nome:o.nome});
-doc.janelas=apJanela(doc);return fs.collection('pcCheckin').doc(idDe(base,kk)).set(doc).then(function(){return fs.collection('pcCheckin').doc(base).update({checkins:lst})}).then(function(){limpar(base);X.T('Check-in criado. Copie o link e mande para os times.','sucesso');k.sub(kk)})}).catch(function(e){X.T(k.erroFb(e),'erro');return false})}}]})}
+return salvarModalidade(fs,base,null,o).then(function(kk){limpar(base);X.T('Check-in criado. Copie o link e mande para os times.','sucesso');k.sub(kk)}).catch(function(e){X.T(e.local||k.erroFb(e),'erro');return false})}}]})}
 function editar(base,x){var fs=db(),k=K();setTimeout(ligarForm,50);
 APUI.modal({titulo:'✏️ '+x.nome,html:formHtml(x,false)+'<p><small>Tirar da lista não apaga nada: as confirmações continuam guardadas.</small></p>',botoes:[{texto:'Tirar da lista',tipo:'normal',acao:function(){return (window.APUI.confirmar?APUI.confirmar('Tirar '+x.nome+' da lista de check-ins? O link para de aparecer no painel.'):Promise.resolve(true)).then(function(ok){return ok&&window.APReauth?APReauth().then(function(){return true},function(){return false}):ok}).then(function(ok){if(!ok)return false;
-return fs.collection('pcCheckin').doc(base).get().then(function(d){var lst=(d.data().checkins||[]).filter(function(y){return y.k!==x.k});return fs.collection('pcCheckin').doc(base).update({checkins:lst})}).then(function(){return fs.collection('pcCheckin').doc(x.id).update({ativo:false})}).then(function(){limpar(base);k.sub('')})})}},
+return salvarModalidade(fs,base,x,null).then(function(){limpar(base);k.sub('')}).catch(function(e){X.T(e.local||k.erroFb(e),'erro');return false})})}},
 {texto:'Salvar',tipo:'primario',acao:function(){var o=lerForm();if(!o)return false;
-return fs.collection('pcCheckin').doc(x.id).update({treino:o.nome,hora:o.hora,fecha:o.fecha,vagas:o.vagas,datas:o.datas.sort(),janelas:apJanela({...o,ativo:true})}).then(function(){return fs.collection('pcCheckin').doc(base).get()}).then(function(d){var lst=(d.data().checkins||[]).map(function(y){return y.k===x.k?{k:y.k,mod:y.mod,nome:o.nome}:y});return fs.collection('pcCheckin').doc(base).update({checkins:lst})}).then(function(){limpar(base);X.T('Salvo.','sucesso');k.carregar()}).catch(function(e){X.T(k.erroFb(e),'erro');return false})}}]})}
+return salvarModalidade(fs,base,x,o).then(function(){limpar(base);X.T('Salvo.','sucesso');k.carregar()}).catch(function(e){X.T(e.local||k.erroFb(e),'erro');return false})}}]})}
+function ocupacao(total,limite){
+ return (total==null?'–':limite?Math.min(total,limite):total)+'/'+(limite||'∞')
+}
+function posicaoIngresso(pos,limite){
+ return limite&&pos>limite?'Lista de espera · '+(pos-limite)+'º':'✓ Confirmado · slot '+String(pos).padStart(2,'0')
+}
 function datasSel(e,cc){if(!e||!Array.isArray(e.datas)||!cc||!cc.datas)return null;var box=document.getElementById('apxk-datas');
 var ok=box?[].map.call(box.querySelectorAll('input:checked:not(:disabled)'),function(i){return i.value}):[];
-if(!ok.length&&box)ok=[].map.call(box.querySelectorAll('input:not(:disabled)'),function(i){return i.value});
-if(!ok.length)ok=cc.datas.slice();return ok.filter(function(d){return cc.datas.indexOf(d)>=0}).slice(0,31)}
+if(!box)ok=cc.datas.length===1?cc.datas.slice():[];return ok.filter(function(d){return cc.datas.indexOf(d)>=0}).slice(0,31)}
 var CORES=['#18c8ff','#ff7ad9','#ffb04d','#5dffb0','#79e3ff','#ffe66d'];
 function corDe(s){var h=0;s=String(s||'');for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return CORES[Math.abs(h)%CORES.length]}
 function ini(n){return esc(String(n||'?').replace(/[^\wÀ-ú ]/g,'').trim().split(/\s+/).map(function(w){return w.charAt(0)}).join('').slice(0,2).toUpperCase()||'?')}
@@ -6942,7 +7018,7 @@ function hhmm(t){t=Math.max(0,Math.floor(t/1000));var h=Math.floor(t/3600),m=Mat
 var pubSt={un:null,cd:0};
 function eu(base,id){var a=X.J(X.lsGet('apx_meu_time_'+id),null)||X.J(X.lsGet('apxk_eu_'+base),null)||X.J(X.lsGet('apx_meu_time_'+base),null);return a&&a.teamId?a:null}
 function sincroniza(base,id,eqs){if(base===id)return;eqs.forEach(function(t){['apx_cod_','apx_form_'].forEach(function(p){var de=X.lsGet(p+base+'_'+t.id),para=X.lsGet(p+id+'_'+t.id);if(de&&!para)X.lsSet(p+id+'_'+t.id,de)})})}
-function pub(fs,id,e,cc){var main=document.querySelector('#apx-pubroot>main');if(!main||!e)return;var base=baseDe(id),eqs=e.equipes||[],vg=N(e.vagas)||12,KK=K();
+function pub(fs,id,e,cc){var main=document.querySelector('#apx-pubroot>main');if(!main||!e)return;var base=baseDe(id),eqs=e.equipes||[],vg=N(e.vagas),KK=K();
 sincroniza(base,id,eqs);document.documentElement.classList.add('apxk-pubm');
 if(!document.getElementById('ap-font-ad')){var l=document.createElement('link');l.id='ap-font-ad';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap';document.head.appendChild(l)}
 var nb=document.getElementById('apx-novo-btn');if(nb&&base!==id){nb.textContent='🆕 Primeira vez? Inscrever meu time (no Diário)';nb.onclick=function(ev){ev.stopImmediatePropagation();location.href=linkDe(base)}}
@@ -6964,28 +7040,35 @@ if(busca){
  let espera;
  busca.addEventListener('input',()=>{clearTimeout(espera);espera=setTimeout(filtrarEquipes,100)});
 }
-function desenha(){var me=eu(base,id),lugar={},ord=st.lst;ord.forEach(function(x,i){lugar[x.id]=i+1});var n=Math.min(vg,ord.length),pct=Math.round(n/vg*100);
+function desenha(){var me=eu(base,id),lugar={},ord=st.lst;ord.forEach(function(x,i){lugar[x.id]=i+1});var n=vg?Math.min(vg,ord.length):ord.length,pct=vg?Math.round(n/vg*100):0;
 var tks=(st.lista||[{id:id,nome:e.treino||'Diário',mod:modDe(e),ev:e,cc:cc,n:ord.length}]),abertos=tks.filter(function(x){return x.cc&&x.cc.aberto&&x.ev.ativo!==false}).length;
-var sel=tks.filter(function(x){return x.id===id})[0]||{nome:e.treino||'Diário',ev:e,cc:cc},outros=tks.filter(function(x){return x.id!==id});
-var tick=function(x,grande){var s=statusDe(x.id===id?Object.assign({},x,{n:ord.length}):x),v=N(x.ev.vagas)||12,nn=x.id===id?ord.length:x.n;
-return '<a class="apxk-tk '+(grande?'big':'mini')+' st-'+s.c+'" href="'+esc(linkDe(x.id))+'"'+(x.id===id?' aria-current="page"':'')+'><span class="apxk-tk-a"><i class="apxk-tk-st">'+s.t+(grande?' · SELECIONADO':'')+'</i><b>'+esc(x.nome)+'</b>'+(grande&&x.cc?'<small>'+esc(quando(x.cc.prox||x.cc.data,x.cc.hora).replace(/ (\d\d:\d\d)$/,' · $1'))+'</small>':'')+'</span><span class="apxk-tk-b"><b>'+(nn==null?'–':Math.min(nn,v))+'/'+v+'</b>'+(grande?'<small>VAGAS</small>':'')+'</span></a>'};
-var dts='';if(cc&&cc.datas){var dc={};ord.forEach(function(x){(x.datas||cc.datas).forEach(function(d){dc[d]=(dc[d]||0)+1})});var minhas=me&&st.mine?st.mine:null;
-dts='<fieldset class="apxk-datas" id="apxk-datas"><legend>Escolha os dias</legend>'+cc.datas.map(function(d){var lot=(dc[d]||0)>=vg&&!(minhas&&minhas.indexOf(d)>=0);return '<label class="'+(lot?'lot':'')+'"><input type="checkbox" value="'+esc(d)+'"'+(lot?' disabled':' checked')+'><span>'+esc(DSC[new Date(d+'T12:00:00').getDay()])+' '+esc(dBR(d))+(lot?' · LOTADO':'')+'</span></label>'}).join('')+'</fieldset>'}
+var sel={id:id,nome:e.treino||'Diário',ev:e,cc:cc,n:ord.length},outros=tks.filter(function(x){return x.id!==id});
+var tick=function(x,grande){var s=statusDe(x.id===id?Object.assign({},x,{n:ord.length}):x),v=N(x.ev.vagas),nn=x.id===id?ord.length:x.n;
+return '<a class="apxk-tk '+(grande?'big':'mini')+' st-'+s.c+'" href="'+esc(linkDe(x.id))+'"'+(x.id===id?' aria-current="page"':'')+'><span class="apxk-tk-a"><i class="apxk-tk-st">'+s.t+(grande?' · SELECIONADO':'')+'</i><b>'+esc(x.nome)+'</b>'+(grande&&x.cc?'<small>'+esc(quando(x.cc.prox||x.cc.data,x.cc.hora).replace(/ (\d\d:\d\d)$/,' · $1'))+'</small>':'')+'</span><span class="apxk-tk-b"><b>'+ocupacao(nn,v)+'</b>'+(grande?'<small>VAGAS</small>':'')+'</span></a>'};
+var dts='',marcadas=null;if(cc&&cc.datas){
+const anterior=top.querySelector('#apxk-datas');
+marcadas=anterior?.dataset.editado?new Set(Array.from(anterior.querySelectorAll('input:checked'),i=>i.value)):null;var dc={};ord.forEach(function(x){(x.datas||cc.datas).forEach(function(d){dc[d]=(dc[d]||0)+1})});var minhas=me&&st.mine?st.mine:null;
+dts='<fieldset class="apxk-datas" id="apxk-datas"><legend>Escolha os dias</legend>'+cc.datas.map(function(d){var lot=vg>0&&(dc[d]||0)>=vg&&!(minhas&&minhas.indexOf(d)>=0);return '<label class="'+(lot?'lot':'')+'"><input type="checkbox" value="'+esc(d)+'"'+(lot?' disabled':(marcadas?marcadas.has(d):!minhas||minhas.includes(d))?' checked':'')+'><span>'+esc(DSC[new Date(d+'T12:00:00').getDay()])+' '+esc(dBR(d))+(lot?' · LOTADO':'')+'</span></label>'}).join('')+'</fieldset>'}
 var meCf=me&&lugar[me.teamId],meT=me&&eqs.filter(function(t){return t.id===me.teamId})[0];
 var conf=ord.map(function(x,i){var t=eqs.filter(function(q){return q.id===x.id})[0]||{id:x.id,nome:x.id},c=corDe(t.id),ban=/^(data:image\/|https:\/\/)/.test(String(t.banner||''))?t.banner:'';
-return '<button type="button" class="apxk-cf'+(i>=4?' apxk-mais':'')+(i>=vg?' esp':'')+'" data-kt="'+esc(t.id)+'" style="--c:'+c+(ban?';--ban:url(&quot;'+esc(ban)+'&quot;)':'')+';--d:'+(-(i%4)*0.7).toFixed(1)+'s"><span class="apxk-slot">'+(i>=vg?'ESP':String(i+1).padStart(2,'0'))+'</span><span class="apxk-hr">✓ '+(x.em?new Date(x.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'</span>'+logoH(t,'apxk-cf-logo')+'<b>'+esc(t.nome)+'</b></button>'}).join('');
+return '<button type="button" class="apxk-cf'+(i>=4?' apxk-mais':'')+(vg&&i>=vg?' esp':'')+'" data-kt="'+esc(t.id)+'" style="--c:'+c+(ban?';--ban:url(&quot;'+esc(ban)+'&quot;)':'')+';--d:'+(-(i%4)*0.7).toFixed(1)+'s"><span class="apxk-slot">'+(vg&&i>=vg?'ESP':String(i+1).padStart(2,'0'))+'</span><span class="apxk-hr">✓ '+(x.em?new Date(x.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'')+'</span>'+logoH(t,'apxk-cf-logo')+'<b>'+esc(t.nome)+'</b></button>'}).join('');
 var agu=eqs.filter(function(t){return !lugar[t.id]}).map(function(t){var sus=st.fora[t.id];return '<button type="button" class="apxk-ag'+(sus?' sus':'')+'" data-kt="'+esc(t.id)+'"'+(sus?' aria-label="'+esc(t.nome)+' suspenso"':'')+'>'+logoH(t,'apxk-ag-logo')+'<span>'+esc(t.nome)+'</span>'+(sus?'<i aria-hidden="true">✕</i>':'')+'</button>'}).join('');
 top.innerHTML='<div class="apxk-faixa" aria-hidden="true"></div>'+
-'<header class="apxk-hd"><span class="apxk-ap">AP</span><div><span class="apxk-live">AO VIVO · CHECK-IN</span><h1>'+esc(e.nome||'X-Treino')+'</h1></div><span class="apxk-nab">'+abertos+' ABERTO'+(abertos===1?'':'S')+'</span></header>'+
+'<header class="apxk-hd"><span class="apxk-ap">AP</span><div><span class="apxk-live">'+(aberto?'CHECK-IN ABERTO':e.ativo===false?'CHECK-IN PAUSADO':'CHECK-IN FECHADO')+'</span><h1>'+esc(e.nome||'X-Treino')+'</h1></div><span class="apxk-nab">'+abertos+' ABERTO'+(abertos===1?'':'S')+'</span></header>'+
 '<nav class="apxk-tks" aria-label="Check-ins">'+tick(sel,true)+(outros.length?'<div class="apxk-minis">'+outros.map(function(x){return tick(x,false)}).join('')+'</div>':'')+'</nav>'+
 '<section class="apxk-main"><div class="apxk-mt"><div><span class="apxk-kick">'+esc((e.treino||nomeMod(modDe(e))).toUpperCase())+'</span><h2 class="apxk-quando">'+esc(cc?quando(cc.prox||cc.data,cc.hora):'Sem data')+'</h2><p class="apxk-sub">'+esc(cc&&cc.datas?cc.datas.map(dBR).join(' · '):(e.formato||e.nome||''))+'</p></div>'+
-'<div class="apxk-anel" style="--p:'+pct+'" role="img" aria-label="'+n+' de '+vg+' vagas"><b>'+n+'/'+vg+'</b></div></div>'+
+'<div class="apxk-anel" style="--p:'+pct+'" role="img" aria-label="'+n+(vg?' de '+vg+' vagas':' confirmados, sem limite')+'"><b>'+ocupacao(n,vg)+'</b></div></div>'+
 (aberto?'<div class="apxk-cd"><b id="apxk-cd">--:--</b><span>PARA FECHAR<small>o check-in</small></span></div>':'<div class="apxk-cd fe"><b>FECHADO</b><span>Check-in fechado'+(abertos?'<small>Veja os abertos acima</small>':'<small>Abre de novo no próximo treino</small>')+'</span></div>')+
 '<div class="apxk-pic" aria-hidden="true"></div>'+
-'<div class="apxk-eu">'+(meT?logoH(meT,'apxk-eu-logo')+'<div><span class="apxk-kick">SEU INGRESSO</span><b>'+esc(meT.nome)+'</b>'+(meCf?'<small class="ok">✓ Confirmado · slot '+String(meCf).padStart(2,'0')+'</small>':'')+'</div><button type="button" class="apxk-troca" data-ktroca="1">Trocar</button>':'<span class="apxk-eu-logo apxk-ini">?</span><div><span class="apxk-kick">SEU INGRESSO</span><b>Escolha o seu time</b><small>Toque nele em Aguardando</small></div>')+'</div>'+
+'<div class="apxk-eu">'+(meT?logoH(meT,'apxk-eu-logo')+'<div><span class="apxk-kick">SEU INGRESSO</span><b>'+esc(meT.nome)+'</b>'+(meCf?'<small class="ok">'+posicaoIngresso(meCf,vg)+'</small>':'')+'</div><button type="button" class="apxk-troca" data-ktroca="1">Trocar</button>':'<span class="apxk-eu-logo apxk-ini">?</span><div><span class="apxk-kick">SEU INGRESSO</span><b>Escolha o seu time</b><small>Toque nele em Aguardando</small></div>')+'</div>'+
 (aberto?dts+'<button type="button" class="apxk-cta" data-kcta="1">'+(meCf?'VER OU DESMARCAR':'CONFIRMAR PRESENÇA')+'</button>':'')+'</section>'+
 '<section class="apxk-sec"><h3 class="apxk-h ok">✓ CONFIRMADOS ('+ord.length+')<small>ordem de chegada</small></h3>'+(conf?'<div class="apxk-grid'+(st.todos?' todos':'')+'">'+conf+'</div>'+(ord.length>4&&!st.todos?'<button type="button" class="apxk-vt" data-kvt="1">Ver todos ('+ord.length+')</button>':''):'<p class="apxk-vazio">Ninguém confirmou ainda.</p>')+'</section>'+
 (agu?'<section class="apxk-sec"><h3 class="apxk-h">⏳ AGUARDANDO ('+eqs.filter(function(t){return !lugar[t.id]}).length+')</h3><div class="apxk-ags">'+agu+'</div></section>':'');
+const seletor=top.querySelector('#apxk-datas');
+if(seletor){
+ if(marcadas)seletor.dataset.editado='1';
+ seletor.onchange=()=>{seletor.dataset.editado='1'};
+}
 if(busca&&top.querySelector('.apxk-sec')){
  const foco=document.activeElement===busca;
  top.insertBefore(busca,top.querySelector('.apxk-sec'));
@@ -7002,9 +7085,9 @@ var hb=document.querySelector('.apx-pc-time[data-t="'+(window.CSS&&CSS.escape?CS
 desenha();
 carregarLista(base,true).then(function(l){if(l.length){st.lista=l;desenha()}});
 if(pubSt.un){try{pubSt.un()}catch(x){}pubSt.un=null}
-if(cc&&!cc.cancelado)pubSt.un=fs.collection('pcCheckin').doc(id).collection('presenca').where('publica','==',true).onSnapshot(function(sn){var l=[],fora={},me=eu(base,id);st.mine=null;sn.forEach(function(d){var x=d.data();if(x.ciclo!==cc.data)return;if(x.status==='confirmado'){var ds=Array.isArray(x.datas)?x.datas.filter(function(q){return cc.datas&&cc.datas.indexOf(q)>=0}):null;l.push({id:d.id,em:x.em&&x.em.toMillis?x.em.toMillis():N(x.em),datas:ds});if(me&&me.teamId===d.id)st.mine=ds}else if(x.status==='fora')fora[d.id]=1});
+if(cc&&!cc.cancelado)pubSt.un=fs.collection('pcCheckin').doc(id).collection('presenca').where('publica','==',true).onSnapshot(function(sn){var l=[],fora={},me=eu(base,id);st.mine=null;sn.forEach(function(d){var x=d.data();if(x.ciclo!==cc.data)return;if(x.status==='confirmado'){var ds=Array.isArray(x.datas)?x.datas.filter(function(q){return cc.datas&&cc.datas.indexOf(q)>=0}):null;l.push({id:d.id,em:x.em&&x.em.toMillis?x.em.toMillis():N(x.em),datas:ds});if(me&&me.teamId===d.id)st.mine=ds||cc.datas}else if(x.status==='fora')fora[d.id]=1});
 (e.suspensos||[]).forEach(function(k){if(!KK||KK.suspensoAtivo(e,k))fora[k]=1});Object.keys(fora).forEach(function(k){if(KK&&!KK.suspensoAtivo(e,k))delete fora[k]});
-l=l.filter(t=>!fora[t.id]);st.lst=KK&&KK.ordenar?KK.ordenar(l,e,cc):l;st.fora=fora;desenha()},function(){});
+const inscritos=new Set(eqs.map(t=>t.id));l=l.filter(t=>inscritos.has(t.id)&&!fora[t.id]);st.lst=KK&&KK.ordenar?KK.ordenar(l,e,cc):l;st.fora=fora;desenha()},function(){});
 else (e.suspensos||[]).forEach(function(k){st.fora[k]=1})}
 (function ligaPub(){var C=window.APXCentral;if(!C||!C.pubMontar)return setTimeout(ligaPub,300);if(C.__xk)return;C.__xk=1;var o=C.pubMontar;C.pubMontar=function(fs,id,e,cc){try{return o.apply(this,arguments)}finally{try{pub(fs,id,e,cc)}catch(x){console.warn('apxk',x)}}}})();
 var BAN=['24,200,255','255,122,217','255,176,77','255,230,109','93,255,176','121,227,255'];
