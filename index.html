@@ -5033,7 +5033,38 @@ async function pausar(on,id=pcId()){
    if(!negado(e))throw e;
    await Promise.all([u.getIdToken(true),Promise.resolve().then(()=>window.firebase?.appCheck?.().getToken(true)).catch(()=>null)]);
    if(!autorizado())return false;
-   await ref.update({ativo:on})
+   await X.db().runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists||!autorizado())throw Error('Evento indisponível');
+    const e=snap.data(),patch={ativo:on};
+    // cleanEvent valida o documento inteiro. Migre campos antigos no mesmo commit.
+    if('taxa' in e||'zapDono' in e){
+     const privado=X.db().collection('pcCheckinPriv').doc(id);
+     const atual=(await tx.get(privado)).data()||{};
+     const copiar={},del=window.firebase.firestore.FieldValue.delete();
+     if('taxa' in e){
+      const cfg=privado.collection('config').doc('taxa');
+      const tarifa=(await tx.get(cfg)).data();
+      const taxa=tarifa??atual.taxa??e.taxa;
+      if(taxa&&typeof taxa==='object'&&!Array.isArray(taxa)){
+       if(!tarifa)tx.set(cfg,taxa);
+       if(atual.taxa==null)copiar.taxa=taxa;
+       patch.cobranca=taxa.on===true;
+      }else if(taxa!=null)throw {code:'permission-denied'};
+      patch.taxa=del;
+     }
+     if('zapDono' in e){
+      if(atual.zapDono==null&&e.zapDono!=null)copiar.zapDono=e.zapDono;
+      patch.zapDono=del;
+     }
+     if(Object.keys(copiar).length)tx.set(privado,copiar,{merge:true});
+    }
+    if(on&&e.hora&&!Object.keys(e.janelas||{}).length)patch.janelas=apJanela({...e,ativo:true});
+    if(on&&!Array.isArray(e.teamIds)&&Array.isArray(e.equipes))
+     patch.teamIds=e.equipes.map(t=>t?.id).filter(t=>typeof t==='string'&&t.length);
+    if(!autorizado())throw Error('Conta alterada');
+    return tx.update(ref,patch)
+   })
   }
   if(!autorizado())return false;
   X.T(on?'Check-in retomado.':'Check-in pausado.','sucesso');return true

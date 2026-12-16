@@ -6,22 +6,27 @@ function part(start,end) {
   assert.ok(i >= 0 && j > i);
   return html.slice(i,j);
 }
-function setup(failures=0, change=false) {
+function setup(failures=0, change=false,docs={}) {
   const writes=[], messages=[];
   let refreshed=0;
   const u={uid:'A',getIdToken:async force=>{
     assert.equal(force,true);refreshed++;
     if(change) u.uid='B';
   }};
-  const db={collection:name=>({doc:id=>({update:async data=>{
+  const collection=name=>({doc:id=>({path:name+'/'+id,collection:c=>collection(name+'/'+id+'/'+c),update:async data=>{
     writes.push({name,id,data});
     if(writes.length<=failures) throw {code:'permission-denied'};
-  }})})};
+  }})});
+  const db={collection,runTransaction:fn=>fn({
+    get:async r=>({exists:true,data:()=>docs[r.path]||(r.path.startsWith('pcCheckin/')?{}:undefined)}),
+    set:(r,data)=>writes.push({path:r.path,data}),
+    update:(r,data)=>r.update(data)
+  })};
   const X={user:()=>u,db:()=>db,T:(...args)=>messages.push(args)};
   const run=new Function('X','window',`
     const pcId=()=> 'pc-A',baseId=pcId,souDono=()=>true;
     ${part('async function pausar(','function recusar(iid)')}
-    return pausar;`)(X,{});
+    return pausar;`)(X,{firebase:{firestore:{FieldValue:{delete:()=>'<delete>'}}}});
   return {run,writes,messages,refresh:()=>refreshed};
 }
 test('pausa somente o evento selecionado e altera apenas ativo',async()=>{
@@ -68,4 +73,24 @@ test('barra do dono usa a ocupação atual da central mesmo com cache público a
   assert.match(el.innerHTML,/PAUSADO/);
   assert.match(el.innerHTML,/aria-checked="false"/);
   assert.equal(cached.n,0);
+});
+test('evento antigo migra cobrança e contato sem expor dados no evento',async()=>{
+  const taxa={on:true,pix:'demo'};
+  const a=setup(1,false,{'pcCheckin/pc-A':{taxa,zapDono:'demo',equipes:[{id:'time'}]}});
+  assert.equal(await a.run(true),true);
+  assert.deepEqual(a.writes.slice(1),[
+    {path:'pcCheckinPriv/pc-A/config/taxa',data:taxa},
+    {path:'pcCheckinPriv/pc-A',data:{taxa,zapDono:'demo'}},
+    {name:'pcCheckin',id:'pc-A',data:{ativo:true,taxa:'<delete>',zapDono:'<delete>',cobranca:true,teamIds:['time']}}
+  ]);
+});
+test('pausa preserva valores privados mais recentes',async()=>{
+  const a=setup(1,false,{
+    'pcCheckin/pc-A':{taxa:{on:true},zapDono:'antigo'},
+    'pcCheckinPriv/pc-A':{taxa:{on:false},zapDono:'atual'},
+    'pcCheckinPriv/pc-A/config/taxa':{on:false}
+  });
+  assert.equal(await a.run(false),true);
+  assert.equal(a.writes.length,2);
+  assert.equal(a.writes[1].data.cobranca,false);
 });
