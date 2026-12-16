@@ -27,7 +27,7 @@ test('link curto usa leitura pública quando o canal fica parado',async()=>{
   assert.ok(url.endsWith('/campPub/abcd2345'));assert.equal(opt.credentials,'omit');
   return {ok:true,json:async()=>({fields:{published:{booleanValue:true},teams:{arrayValue:{values:[{integerValue:'2'}]}}}})};
  };
- await c.timers.get(4000)();assert.equal(c.view.teams[0],2);
+ await c.timers.get(2200)();assert.equal(c.view.teams[0],2);
  c.error({code:'permission-denied'});assert.equal(c.__apPcPublicSource,undefined);assert.ok(c.stopped);
 });
 test('sem resposta sai do carregamento e permite tentar novamente',async()=>{
@@ -38,4 +38,15 @@ test('dados locais ou despublicados não são exibidos',async()=>{
  const c=await open();c.next({exists:true,metadata:{fromCache:true},data:()=>({published:true})});
  c.next({exists:true,data:()=>({published:false})});
  assert.equal(c.view,undefined);assert.ok(c.stopped);
+});
+
+test('Leitura HTTP encaminha App Check sem incluir a sessão de gestão',async()=>{
+ const c=await open();
+ c.firebase={appCheck:()=>({getToken:async()=>({token:'sintetico'})})};
+ let headers;
+ c.fetch=async(url,opts)=>{headers=opts.headers;return {status:404}};
+ await c.timers.get(2200)();
+ assert.equal(headers['X-Firebase-AppCheck'],'sintetico');
+ assert.equal(Object.keys(headers).length,1);
+ assert.ok(c.stopped);
 });

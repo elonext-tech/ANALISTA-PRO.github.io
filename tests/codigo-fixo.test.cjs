@@ -36,7 +36,7 @@ const pega = (ini, fim) => { const i = html.indexOf(ini); assert(i >= 0, 'não a
   assert(ops.some(o => o[0] === 'del' && o[1] === 'pcCheckinCodes/pc-X__t1__ht1OLD111'), 'código antigo do t1 não foi apagado');
   assert.deepStrictEqual(priv.codes, { t1: 'XTREINO3', t2: 'XTREINO3', t3: 'XTREINO3' });
   assert.strictEqual(store['apx_cod_fixo_pc-X'], 'XTREINO3');
-  assert.deepStrictEqual(salas, ['t1', 't2', 't3']);
+  assert.deepStrictEqual(salas,[undefined], 'uma única atualização de todas as salas');
   assert(avisos.some(a => a[1] === 'sucesso'));
   console.log('codigo-fixo: OK');
 })().catch(e => { console.error('codigo-fixo: FALHA', e.message); process.exit(1); });

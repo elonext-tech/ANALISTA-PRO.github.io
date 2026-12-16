@@ -77,10 +77,11 @@ test('fim restaura a tela e ignora estatísticas antigas',async()=>{
   let resolve;
   s.channel.getStats=()=>new Promise(r=>resolve=r);
   const reading=s.tick();
+  const anterior=s.channel.onconnectionstatechange;
   s.player.fim();
   resolve([{type:'inbound-rtp',kind:'video',framesDecoded:10}]);
   await reading;
-  s.channel.onconnectionstatechange();
+  assert.equal(s.channel.onconnectionstatechange,null);anterior();
   assert.ok(!s.visible()&&s.stopped&&s.deleted&&s.closed&&s.exited);
   assert.equal(s.root.style.overflow,'auto');
   assert.equal(s.player._estado().conectou,false);

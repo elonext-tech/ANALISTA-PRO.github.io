@@ -49,7 +49,7 @@ export function abrir(box, { dono, ativa = () => true, titulo, fechar, db: dbOpc
     clearInterval(bate); clearTimeout(prazo); bate = prazo = null;
     if (des) { try { des(); } catch (e) {} des = null; }
     if (ref) { const old = ref; ref = null; old.delete().catch(() => {}); }
-    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    if (pc) { pc.ontrack=pc.onconnectionstatechange=null; try { pc.close(); } catch (e) {} pc = null; }
     tag.style.display = 'none'; qTag.textContent = ''; ultQ = { t: 0, f: 0 };
     ligando = conectou = false; v.srcObject = null; clearInterval(qTimer);
   }
@@ -59,21 +59,21 @@ export function abrir(box, { dono, ativa = () => true, titulo, fechar, db: dbOpc
     let meu = null;
     try {
       meu = ref = col().doc(idNovo());
-      const prazoF = (p) => Promise.race([p, new Promise((_, n) => setTimeout(() => n(new Error('lento')), 12000))]);
+      const prazoF = async p => {
+        let timer;
+        try { return await Promise.race([p,new Promise((_,n)=>{timer=setTimeout(()=>n(Error('lento')),12000)})]); }
+        finally { clearTimeout(timer); }
+      };
       const [uidV, hz] = await prazoF(Promise.all([quem(), medeHz()]));
       if (ref !== meu) return;
       if (!ativa() || !uidV) return fim(MSG.off);
       const base = { criadoEm: FV.serverTimestamp(), vistoV: FV.serverTimestamp() };
-      try { await prazoF(meu.set({ v: uidV, hz, ...base })); }
-      catch (error) {
-        if (ref !== meu || !ativa() || error.code !== 'permission-denied') throw error;
-        // Compatibilidade com versões anteriores da sinalização.
-        await prazoF(meu.set(base));
-      }
+      await prazoF(meu.set({ v: uidV, hz, ...base }));
+      if (!ativa()||ref!==meu) { await meu.delete().catch(()=>{}); return; }
       if (ref !== meu) return;
     } catch (e) { if (ref === meu) depois(MSG.erro, 20000); return; }
     prazo = setTimeout(() => { if (!conectou && ref === meu) depois(MSG.rede, 20000); }, 15000);   // 15 s sem conectar
-    bate = setInterval(() => { if (ref === meu) meu.update({ vistoV: FV.serverTimestamp() }).catch(() => {}); }, 30000);
+    bate = setInterval(() => { if (ref === meu) meu.update({ vistoV: FV.serverTimestamp() }).catch(e=>{if(ref===meu&&e.code==='permission-denied')fim(MSG.off)}); }, 30000);
     let respondeu = false;
     des = meu.onSnapshot(async (d) => {
       if (ref !== meu) return;
@@ -142,7 +142,7 @@ export function abrir(box, { dono, ativa = () => true, titulo, fechar, db: dbOpc
         tag.style.display = '';
         mostra('');
       }
-      if (!fps && ultQ.t) fps = (quadros - ultQ.f) * 1000 / (agora - ultQ.t);
+      if (!fps && ultQ.t && agora>ultQ.t) fps = Math.max(0,quadros - ultQ.f) * 1000 / (agora - ultQ.t);
       ultQ = { t: agora, f: quadros };
       if (alt) qTag.textContent = ' · ' + (alt >= 2000 ? '4K' : alt + 'p') + Math.round(Math.max(0, fps));
       box.dataset.fps = Math.round(fps); box.dataset.alt = alt;

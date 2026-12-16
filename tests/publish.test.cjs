@@ -8,7 +8,7 @@ function part(start,end){
 function setup(){
  const writes={}, notices=[];
  const state={name:'Liga',modeData:{normal:{}},teams:[{name:'A',whatsapp:'private'}],matches:[],clientUpdatedAt:123};
- const db=()=>({collection:k=>({doc:id=>({
+ const db=()=>({batch:()=>({set:(r,v)=>r.set(v),commit:async()=>{}}),runTransaction:fn=>fn({get:r=>r.get(),set:(r,v)=>r.set(v)}),collection:k=>({doc:id=>({
    get:async()=>({exists:true,data:()=>writes.publicChampionships?.[0]?.data||{published:true}}),
    set:async data=>(writes[k]??=[]).push({id,data})
  }),add:async()=>{}})});
@@ -17,8 +17,9 @@ function setup(){
    navigator:{},location:new URL('https://example.org/'),$:()=>null,
    firebase:{firestore:{FieldValue:{serverTimestamp:()=>123}}}};
  c.window=c;
+ c.APLinkCurto={atalhos:async()=>['abcd2345'],gravar:(tx,keys,data)=>c.gravar(tx,keys,data)};
  vm.runInNewContext(part('function pcPublicTable(','</script>')+part('function pcCleanFirestore(','\n')+
-   part('async function persist(','async function loadCloud(')+part('function espelha(u,c)','function link(c)')+
+   part('async function persist(','async function loadCloud(')+part('function espelha(u,c)','function link(c)')+part('function gravar(lote,codigos,data)','window.APLinkCurto=')+
    "async function publish(){const a='publish';"+part("if(a==='publish'){","if(a==='poster'){")+'}',c);
  return c;
 }

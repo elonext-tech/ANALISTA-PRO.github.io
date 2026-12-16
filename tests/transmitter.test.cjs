@@ -36,6 +36,12 @@ test("Emissão requer quadros e autorização atual e respeita troca de sessão"
     get: async () => ({ data: () => state }),
     onSnapshot: () => () => {},
     collection: () => ref,
+    where(field, operator, start) {
+      assert.equal(field, "criadoEm");
+      assert.equal(operator, ">=");
+      assert.ok(start.isEqual(state.inicio));
+      return ref;
+    },
     delete: async () => {},
     set: async () => {},
   };

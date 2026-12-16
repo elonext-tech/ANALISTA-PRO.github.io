@@ -39,35 +39,60 @@ function desenha() {
   ${d.aoVivo.length ? '<div class="bt"><button class="stop" data-a="parar-todas">■ Parar todas as lives</button></div>' : ''}
   <h3>Pedidos pendentes</h3>${pend}<h3>Transmissores</h3>${d.transmissores.length ? d.transmissores.map(linha).join('') : '<p>Nenhum ainda.</p>'}`;
 }
+let pedido=0;
 async function carrega() {
+  const vez=++pedido;
+  if (!caixa || document.hidden) return;
   try {
     const [p, t, l] = await Promise.all([db.collection('liveSolicitacoes').where('status', '==', 'pendente').limit(100).get(),
       db.collection('liveTransmissores').limit(300).get(), db.collection('lives').where('status', '==', 'live').limit(50).get()]);
-    const lista = (q) => { const o = []; q.forEach((d) => o.push({ uid: d.id, ...d.data() })); return o; };
+    if (vez!==pedido || !caixa) return;
+    const lista = (q) => { const o = []; q.forEach((d) => o.push({ ...d.data(), uid: d.id })); return o; };
     dados = { pendentes: lista(p), transmissores: lista(t), aoVivo: lista(l).map((x) => ({ ...x, camp: x.campeonatoId })) }; desenha();
-  } catch (e) { msg('Não carregou: ' + (ERROS[e.code] || e.message)); }
+  } catch (e) { if(caixa&&vez===pedido)msg('Não carregou: ' + (ERROS[e.code] || e.message)); }
 }
-const log = (tipo, alvo, detalhe) => db.collection('liveLogs').add({ tipo, alvo, por: eu, detalhe: String(detalhe || '').slice(0, 300), em: FV.serverTimestamp() }).catch(() => {});
-const desliga = (uid, motivo) => db.collection('lives').doc(uid).get().then((d) => d.exists && d.data().status === 'live'
-  ? db.collection('lives').doc(uid).update({ status: 'off', fim: FV.serverTimestamp(), motivo }) : null);
-export function iniciar(op) { db = op.db; FV = op.FV; eu = op.uid; }
+export function iniciar(op) {
+  if (eu && eu !== op.uid && caixa) fechar();
+  db = op.db; FV = op.FV; eu = op.uid;
+}
 export async function faz(a, uid, motivo, limite) {
-  const ts = FV.serverTimestamp();
-  if (a === 'aprovar') {
-    const s = await db.collection('liveSolicitacoes').doc(uid).get(); const x = s.exists ? s.data() : null;
-    if (!x || !x.aceiteRegras || !x.aceiteEm) throw Object.assign(new Error('sem_pedido'), { code: 'sem_pedido' });
-    await db.collection('liveTransmissores').doc(uid).set({ status: 'aprovado', nome: String(x.nome || '').slice(0, 60), camp: String(x.campeonato || '').slice(0, 80), aceiteEm: x.aceiteEm, aprovadoEm: ts, motivo: '', atualizadoEm: ts, limite: Math.min(200, Math.max(1, parseInt(limite, 10) || 20)) });
-    await db.collection('liveSolicitacoes').doc(uid).update({ status: 'aprovado', analisadoEm: ts });
-  } else if (a === 'recusar') {
-    await db.collection('liveSolicitacoes').doc(uid).update({ status: 'recusado', motivo: String(motivo || 'Pedido recusado.').slice(0, 200), recusadoEm: ts, analisadoEm: ts });
-  } else if (a === 'suspender' || a === 'banir' || a === 'reativar') {
-    await db.collection('liveTransmissores').doc(uid).update({ status: a === 'reativar' ? 'aprovado' : a === 'banir' ? 'banido' : 'suspenso', motivo: a === 'reativar' ? '' : String(motivo || '').slice(0, 200), atualizadoEm: ts });
-    if (a !== 'reativar') await desliga(uid, a === 'banir' ? 'banido' : 'suspenso');
-  } else if (a === 'encerrar') await desliga(uid, 'encerrada_pelo_admin');
-  else if (a === 'parar-todas') { for (const l of (dados && dados.aoVivo) || []) await desliga(l.uid, 'parado_pelo_admin'); }
-  await log(a, uid || '', motivo || '');
+  const por=eu, ts=FV.serverTimestamp();
+  if (a==='parar-todas') {
+    // Nova consulta para incluir sessões que começaram com o painel aberto.
+    for (;;) {
+      const grupo=await db.collection('lives').where('status','==','live').limit(50).get({source:'server'});
+      if (!grupo.size) break;
+      for (const live of grupo.docs) await faz('parar',live.id,'',null);
+      if (grupo.size<50) break;
+    }
+    return;
+  }
+  const pedido=db.collection('liveSolicitacoes').doc(uid);
+  const grant=db.collection('liveTransmissores').doc(uid);
+  const live=db.collection('lives').doc(uid);
+  const log=db.collection('liveLogs').doc();
+  await db.runTransaction(async tx=>{
+    if (por!==eu) throw Error('Conta alterada');
+    if (a==='aprovar'||a==='recusar') {
+      const x=(await tx.get(pedido)).data();
+      if (x?.status!=='pendente'||x.aceiteRegras!==true||!x.aceiteEm)
+        throw Object.assign(Error('sem_pedido'),{code:'sem_pedido'});
+      if (a==='aprovar') {
+        if ((await tx.get(grant)).exists) throw Error('Transmissor já cadastrado');
+        tx.set(grant,{status:'aprovado',nome:String(x.nome||'').slice(0,60),camp:String(x.campeonato||'').slice(0,80),aceiteEm:x.aceiteEm,aprovadoEm:ts,motivo:'',atualizadoEm:ts,limite:Math.min(200,Math.max(1,parseInt(limite,10)||20))});
+        tx.update(pedido,{status:'aprovado',analisadoEm:ts});
+      } else tx.update(pedido,{status:'recusado',motivo:String(motivo||'Pedido recusado.').slice(0,200),recusadoEm:ts,analisadoEm:ts});
+    } else {
+      const estados={reativar:'aprovado',suspender:'suspenso',banir:'banido'};
+      if (!estados[a]&&!['encerrar','parar'].includes(a)) throw Error('Ação inválida');
+      const x=a==='reativar'?null:(await tx.get(live)).data();
+      if (estados[a]) tx.update(grant,{status:estados[a],motivo:a==='reativar'?'':String(motivo||'').slice(0,200),atualizadoEm:ts});
+      if (x?.status==='live') tx.update(live,{status:'off',fim:ts,motivo:estados[a]||(a==='parar'?'parado_pelo_admin':'encerrada_pelo_admin')});
+    }
+    tx.set(log,{tipo:a,alvo:uid,por,detalhe:String(motivo||'').slice(0,300),em:ts});
+  });
 }
-function msg(t) { caixa.querySelector('.msg').textContent = t || ''; }
+function msg(t) { if(caixa)caixa.querySelector('.msg').textContent = t || ''; }
 async function acao(a, el) {
   const uid = el.dataset.u; let motivo = '';
   if (a === 'assistir') { const c = uid ? 'pc-' + uid : ''; window.open(c ? `${location.pathname}?camp=${encodeURIComponent(c)}` : location.pathname, '_blank', 'noopener'); return; }
@@ -81,10 +106,10 @@ async function acao(a, el) {
   try { await faz(a, uid, motivo, el.dataset.lim); msg('Feito.'); } catch (e) { msg(ERROS[e.code] || ERROS[e.message] || 'Erro: ' + e.message); }
   await carrega();
 }
-function fechar() { clearInterval(tim); if (caixa) caixa.remove(); caixa = null; document.removeEventListener('keydown', tecla); }
+function fechar() { pedido++; dados=null; clearInterval(tim); if (caixa) caixa.remove(); caixa = null; document.removeEventListener('keydown', tecla); }
 function tecla(e) { if (e.key === 'Escape') fechar(); }
 export function abrir(op) {
-  db = op.db; FV = op.FV; eu = op.uid; if (caixa) return;
+  iniciar(op); if (caixa) return;
   if (!document.getElementById('aplvAdmCss')) { const s = document.createElement('style'); s.id = 'aplvAdmCss'; s.textContent = CSS; document.head.appendChild(s); }
   caixa = document.createElement('div'); caixa.id = 'aplvAdm'; caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-modal', 'true'); caixa.setAttribute('aria-label', 'Lives — Admin');
   caixa.innerHTML = '<div class="ad"><div class="topo"><div><h2>🔴 Lives — Admin</h2><p>Só você vê este painel.</p></div><button data-a="fechar" aria-label="Fechar">✕</button></div><p class="msg" role="status"></p><div class="corpo"></div></div>';
@@ -93,3 +118,5 @@ export function abrir(op) {
   document.body.appendChild(caixa); caixa.querySelector('[data-a=fechar]').focus();
   dados = null; desenha(); carrega(); tim = setInterval(carrega, 20000);
 }
+
+if(typeof document!=='undefined')document.addEventListener('ap-adm',()=>{if(caixa&&!window.apEhAdm?.())fechar()});
