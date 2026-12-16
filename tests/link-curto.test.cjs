@@ -15,6 +15,7 @@ function trecho(inicio, fim) {
   const linkCurto = trecho('<script id="ap-link-curto-js">', '</script>').replace('<script id="ap-link-curto-js">', '');
   const escritas = [];
   const fsMock = {
+    runTransaction: fn => fn({get: ref => ref.get(), set: (ref,data) => ref.set(data)}),
     collection: c => ({
       doc: id => ({
         path: c + '/' + id,
