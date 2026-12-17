@@ -17,7 +17,7 @@ function setup(){
    clone:structuredClone,pcPublicModes:()=>({normal:{teams:state.teams}}),notice:t=>notices.push(t),
    navigator:{},location:new URL('https://example.org/'),$:()=>null,
    firebase:{firestore:{FieldValue:{serverTimestamp:()=>123}}}};
- c.window=c;
+ c.window=c; c.setTimeout=setTimeout; c.clearTimeout=clearTimeout;
  vm.runInNewContext(part('async function atalhos(u)','window.APLinkCurto={copiar')+'window.APLinkCurto={atalhos,gravar}',c);
  vm.runInNewContext(part('function pcPublicTable(','</script>')+part('function pcCleanFirestore(','\n')+
    part('async function persist(','async function loadCloud(')+part('function espelha(u,c)','function link(c)')+
@@ -44,11 +44,11 @@ test('uma publicação atrasada não substitui o resultado mais recente',async()
  const c=setup();
  let release,started;
  const ready=new Promise(resolve=>started=resolve);
- c.APLinkCurto.atalhos=()=>new Promise(resolve=>{release=resolve;started()});
+ const original=c.db; c.db=()=>({...original(),runTransaction:async fn=>{await new Promise(resolve=>{release=resolve;started()});return original().runTransaction(fn)}});
  const old=c.persist();
  await ready;
  c.state.name='Novo';
- c.APLinkCurto.atalhos=async()=>[];
+ c.db=original;
  await c.persist();
  release([]);
  await old;
@@ -125,4 +125,48 @@ test('projeção pública remove dados de acesso e cobrança em profundidade',()
  const c=setup();
  const clean=c.pcPublicTable({teams:[{name:'Demo',perms:{a:true},accessToken:'privado',convite:'privado',payments:[1],players:[{name:'A',whatsapp:'privado',secret:'privado'}]}]});
  assert.deepEqual(JSON.parse(JSON.stringify(clean)),{teams:[{name:'Demo',players:[{name:'A'}]}]});
+});
+test('recusa dos atalhos não bloqueia o link fixo',async()=>{
+ const c=setup();
+ c.APLinkCurto.atalhos=async()=>{throw {code:'permission-denied'}};
+ await c.publish();
+ assert.equal(c.writes.publicChampionships.length,1);
+ assert.match(c.notices.at(-1),/camp=pc-abc.*link curto/);
+});
+test('falha isolada em um espelho preserva os outros',async()=>{
+ const c=setup(),calls=[];
+ c.APLinkCurto.atalhos=async()=>['a','b'];
+ c.APLinkCurto.espelha=async(u,k)=>{calls.push(k);if(k==='a')throw Error()};
+ await c.publish();
+ assert.deepEqual(calls,['a','b']);
+ assert.match(c.notices.at(-1),/link curto/);
+});
+test('compacta apenas dados idênticos na modalidade ativa',async()=>{
+ const c=setup();
+ c.state.teams[0].banner='a'.repeat(440000);
+ c.state.activeMode='normal';
+ c.state.modeData.normal.teams=structuredClone(c.state.teams);
+ c.pcPublicModes=()=>({normal:{teams:c.state.teams},liga:{teams:[{name:'B'}]}});
+ await c.publish();
+ const data=c.writes.publicChampionships[0].data;
+ assert.equal(data.teams[0].banner.length,440000);
+ assert.equal(data.publicModes.normal.teams,undefined);
+ assert.equal(data.publicModes.liga.teams[0].name,'B');
+ assert.equal(c.state.modeData.normal.teams[0].banner.length,440000);
+ assert.doesNotMatch(JSON.stringify(data),/private/);
+});
+test('recusa definitiva nunca mostra link publicado',async()=>{
+ const c=setup(),db=c.db;
+ let writes=0,renewals=0;
+ c.firebase.auth=()=>({currentUser:{uid:'abc',getIdToken:async()=>renewals++}});
+ c.db=()=>({...db(),collection:k=>k==='publicChampionships'?{doc:()=>({set:async()=>{writes++;throw {code:'permission-denied'}}})}:db().collection(k)});
+ await c.publish();
+ assert.equal(writes,2);assert.equal(renewals,1);
+ assert.match(c.notices.at(-1),/Não foi possível publicar a tabela fixa/);
+ assert.equal(c.state.id,undefined);
+});
+test('visitante anônimo não publica',async()=>{
+ const c=setup();
+ c.firebase.auth=()=>({currentUser:{isAnonymous:true}});
+ await c.publish();assert.deepEqual(c.writes,{});
 });
