@@ -40,3 +40,47 @@ test('Troca de conta interrompe publicação',async()=>{
  const c=setup(); c.pcMovePhotosToCloud=async()=>{c.uid=()=>'outra'};
  await c.publish(); assert.deepEqual(c.writes,{});
 });
+test('uma publicação atrasada não substitui o resultado mais recente',async()=>{
+ const c=setup();
+ let release,started;
+ const ready=new Promise(resolve=>started=resolve);
+ c.APLinkCurto.atalhos=()=>new Promise(resolve=>{release=resolve;started()});
+ const old=c.persist();
+ await ready;
+ c.state.name='Novo';
+ c.APLinkCurto.atalhos=async()=>[];
+ await c.persist();
+ release([]);
+ await old;
+ assert.deepEqual(c.writes.publicChampionships.map(x=>x.data.name),['Novo']);
+});
+test('Ranking segue o servidor sem duplicar listeners ou voltar a dados antigos',()=>{
+ const c=setup();
+ let subscriptions=0,closed=0,next;
+ Object.assign(c,{tab:'ranking',root:{hidden:false},AP_PC_EMPTY:{},render(){c.watchRanking()},
+ db:()=>({collection:k=>({doc:id=>({onSnapshot(options,fn){
+  assert.equal(k,'pontoCorrido');assert.equal(id,'abc');
+  subscriptions++;next=fn;return ()=>closed++;
+ }})})})});
+ c.state.activeMode='normal';
+ vm.runInNewContext(part('let rankSubscription=null;', 'function shell(inner)'),c);
+ c.watchRanking();
+ const send=(time,metadata={})=>next({exists:true,metadata,data:()=>({activeMode:'normal',teams:[],matches:[],clientUpdatedAt:time})});
+ send(200,{fromCache:true});assert.equal(c.state.clientUpdatedAt,123);
+ send(150);send(130);assert.equal(c.state.clientUpdatedAt,150);
+ assert.equal(subscriptions,1);
+ c.tab='dias';c.watchRanking();send(300);
+ assert.equal(closed,1);assert.equal(c.state.clientUpdatedAt,150);
+});
+test('leitura inicial atrasada não apaga rodada recém-salva no painel',async()=>{
+ const c=setup();
+ let release;
+ Object.assign(c,{localStorage:{getItem:()=>null},userKey:()=>'',apPcSwitchAccount(){},AP_PC_EMPTY:{},render(){},
+ db:()=>({collection:()=>({doc:()=>({get:()=>new Promise(resolve=>release=resolve)})})})});
+ vm.runInNewContext(part('async function loadCloud()', 'const id=()=>Math.random()'),c);
+ const pending=c.loadCloud();
+ c.persist.revision=1;c.state.name='Nova';
+ release({exists:true,data:()=>({teams:[],matches:[],name:'Antiga',clientUpdatedAt:999})});
+ await pending;
+ assert.equal(c.state.name,'Nova');assert.deepEqual(c.notices,[]);
+});

@@ -39,3 +39,15 @@ test('dados locais ou despublicados não são exibidos',async()=>{
  c.next({exists:true,data:()=>({published:false})});
  assert.equal(c.view,undefined);assert.ok(c.stopped);
 });
+test('HTTP acompanha resultados até a conexão contínua voltar',async()=>{
+ const c=await open();
+ c.scrollY=0;c.requestAnimationFrame=()=>{};c.document.querySelector=()=>null;
+ let n=0;
+ c.fetch=async()=>({ok:true,json:async()=>({fields:{published:{booleanValue:true},name:{stringValue:String(++n)}}})});
+ await c.timers.get(2200)();
+ await c.timers.get(20000)();
+ assert.equal(c.view.name,'2');
+ c.next({exists:true,data:()=>({published:true,name:'3'})});
+ assert.equal(c.view.name,'3');
+ assert.equal(c.timers.size,0);
+});

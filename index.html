@@ -1946,7 +1946,7 @@ const db=()=>window.firebase?.firestore?.();
 const KEY='ap_pontos_corridos_v2';const userKey=()=>KEY+'_'+(uid()||'guest');let state={id:'',name:'Meu Ponto Corrido',banner:'',posterBackground:'',start:'',end:'',teams:[],matches:[],manualTotals:{},scores:[12,9,8,7,6,5,4,3,2,1,0,0],killPoint:1,themeColor:'#18c8ff',schedule:'',seasons:[],activeSeasonId:''};
 let imageCache={};let draftLogo='',draftPlayers=Array.from({length:8},()=>({name:'',photo:'',banner:''}));let publicCode='';
 const AP_PC_EMPTY=JSON.parse(JSON.stringify(state));let apPcAccountUid=uid();
-function apPcSwitchAccount(){const next=uid();if(next===apPcAccountUid)return false;apPcAccountUid=next;state=JSON.parse(JSON.stringify(AP_PC_EMPTY));try{const saved=next&&JSON.parse(localStorage.getItem(userKey())||'null');if(saved&&Array.isArray(saved.teams)&&Array.isArray(saved.matches))state={...state,...saved}}catch(e){console.warn('Conta Ponto Corrido:',e)}draftLogo='';draftPlayers=Array.from({length:8},()=>({name:'',photo:'',banner:''}));imageCache={};tab='inicio';if(root&&!root.hidden)root.hidden=true;return true}
+function apPcSwitchAccount(){const next=uid();if(next===apPcAccountUid)return false;stopRanking();apPcAccountUid=next;state=JSON.parse(JSON.stringify(AP_PC_EMPTY));try{const saved=next&&JSON.parse(localStorage.getItem(userKey())||'null');if(saved&&Array.isArray(saved.teams)&&Array.isArray(saved.matches))state={...state,...saved}}catch(e){console.warn('Conta Ponto Corrido:',e)}draftLogo='';draftPlayers=Array.from({length:8},()=>({name:'',photo:'',banner:''}));imageCache={};tab='inicio';if(root&&!root.hidden)root.hidden=true;return true}
 const clone=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o));
 const PC_MODE_FIELDS=['name','banner','posterBackground','start','end','teams','matches','manualTotals','manualPlayerKills','manualDays','scores','killPoint','themeColor','schedule','seasons','activeSeasonId','mvps'];
 const PC_MODE_DEFAULT=()=>({name:'Novo modo',banner:'',posterBackground:'',start:'',end:'',teams:[],matches:[],manualTotals:{},manualPlayerKills:{},manualDays:[],scores:[12,9,8,7,6,5,4,3,2,1,0,0],killPoint:1,themeColor:'#d9a742',schedule:'',seasons:[],activeSeasonId:'',mvps:[]});
@@ -2031,23 +2031,24 @@ await walk(state);
 return count;
 }
 async function persist(type='save',syncPublic=true){
+const revision=persist.revision=(persist.revision||0)+1;
 const initialUser=uid(),original=state,mode=state.activeMode;
 state.clientUpdatedAt=Date.now();
 saveLocal();
-try{await pcMovePhotosToCloud();if(uid()!==initialUser||state!==original||state.activeMode!==mode)return false;saveLocal();}
+try{await pcMovePhotosToCloud();if(revision!==persist.revision||uid()!==initialUser||state!==original||state.activeMode!==mode)return false;saveLocal();}
 catch(e){notice('Não foi possível enviar fotos à nuvem: '+(window.APErro?APErro(e):e.message)+'; os dados locais foram mantidos.');return false;}
 const u=uid();
 if(!u||!db()){notice('Salvo neste aparelho. Entre na conta para sincronizar.');return false;}
 try{
 const record=pcCleanFirestore(clone(state));
 record.ownerUid=u;
-record.clientUpdatedAt=Date.now();
+record.clientUpdatedAt=state.clientUpdatedAt;
 record.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
 if(new Blob([JSON.stringify({...record,updatedAt:null})]).size>850000)
 throw Error('Dados grandes demais para o Firestore. Reduza as fotos ou use links do ANALISTA CLOUD.');
 await db().collection('pontoCorrido').doc(u).set(record,{merge:false});
 }catch(e){notice('Salvo neste aparelho, mas não sincronizou: '+(window.APErro?APErro(e):(e.code||e.message)));return false;}
-if(uid()!==u||state!==original||state.activeMode!==mode)return false;
+if(revision!==persist.revision||uid()!==u||state!==original||state.activeMode!==mode)return false;
 notice('Configurações salvas no Firebase e neste aparelho.');
 try{
 if(syncPublic&&uid()===u){
@@ -2060,6 +2061,7 @@ throw Error('As imagens deixam o documento público muito grande. Use links do A
 const atalhos=await window.APLinkCurto?.atalhos(u)||[];
 const publicada=await db().runTransaction(async tx=>{
  const atual=await tx.get(publicRef);
+ if(revision!==persist.revision)return false;
  if(uid()!==u)throw Error('Conta alterada');
  if(!atual.exists||atual.data()?.published!==true)return false;
  tx.set(publicRef,payload);
@@ -2071,7 +2073,7 @@ if(publicada)notice('Configurações salvas e tabela pública atualizada.');
 try{await db().collection('appAudit').add({ownerUid:u,kind:'pontoCorrido',action:type,recordId:u,summary:state.name,createdAt:window.firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn('Auditoria opcional:',e)}
 return true;
 }
-async function loadCloud(){apPcSwitchAccount();const u=uid();if(!u||!db())return;try{const own=JSON.parse(localStorage.getItem(userKey())||'null');if(own&&Array.isArray(own.teams))state={...state,...own};const snap=await db().collection('pontoCorrido').doc(u).get();if(uid()!==u)return;if(snap.exists){const data=snap.data();if(Array.isArray(data.teams)&&Array.isArray(data.matches)){const localTime=Number(own?.clientUpdatedAt||0);const cloudTime=Number(data.clientUpdatedAt||0);if(!own||cloudTime>=localTime){state={...state,...data};saveLocal();render();}else{notice('Dados locais mais recentes preservados. Toque em Salvar para sincronizar.');}}}}catch(e){notice('Sem sincronização: '+(window.APErro?APErro(e):(e.code||e.message)))}}
+async function loadCloud(){apPcSwitchAccount();const u=uid();if(!u||!db())return;try{const own=JSON.parse(localStorage.getItem(userKey())||'null');if(own&&Array.isArray(own.teams))state={...state,...own};const original=state,revision=persist.revision,mode=state.activeMode;const snap=await db().collection('pontoCorrido').doc(u).get();if(uid()!==u||state!==original||revision!==persist.revision||mode!==state.activeMode)return;if(snap.exists){const data=snap.data();if(Array.isArray(data.teams)&&Array.isArray(data.matches)){const localTime=Number(own?.clientUpdatedAt||0);const cloudTime=Number(data.clientUpdatedAt||0);if(cloudTime>=Math.max(localTime,Number(state.clientUpdatedAt||0))){state={...clone(AP_PC_EMPTY),...data};saveLocal();render();}else{notice('Dados locais mais recentes preservados. Toque em Salvar para sincronizar.');}}}}catch(e){notice('Sem sincronização: '+(window.APErro?APErro(e):(e.code||e.message)))}}
 const id=()=>Math.random().toString(36).slice(2,11)+Date.now().toString(36);
 function readImage(file){return new Promise((resolve,reject)=>{if(!file)return resolve('');if(file.size>12000000)return reject(Error('Imagem acima de 12 MB. Reduza antes de enviar.'));const r=new FileReader();r.onerror=reject;r.onload=()=>{const im=new Image();im.onerror=()=>reject(Error('Foto inválida'));im.onload=()=>{const limit=360,ratio=Math.min(1,limit/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*ratio));c.height=Math.max(1,Math.round(im.height*ratio));c.getContext('2d').drawImage(im,0,0,c.width,c.height);resolve(c.toDataURL('image/jpeg',.57))};im.src=r.result};r.readAsDataURL(file)})}
 function image(src){return src?`<img loading="lazy" decoding="async" src="${esc(src)}" alt="" class="apPcImg">`:'<span class="apPcNoImg">🏆</span>'}
@@ -2145,14 +2147,42 @@ let tab='painel';let root;
 function show(){apPcSwitchAccount();if(!uid()){(window.APUI?APUI.avisar:alert)('Entre na sua conta para acessar o Ponto Corrido.');return}if(!root){root=document.createElement('div');root.id='apPcRoot'}if(!root.isConnected)document.body.append(root);root.hidden=false;render();loadCloud()}
 window.AP_openPontoCorrido=async function(){apPcSwitchAccount();const u=uid();if(!u)return (window.APUI?APUI.avisar:alert)('Entre na sua conta.');tab='painel';show()};
 window.__apPcApi={state:()=>state,persist:t=>persist(t),render:()=>render(),notice:t=>notice(t),snapshot:()=>clone(pcSnapshot()),renderPublic:d=>renderPublicPremium(d)};
-function close(){if(root)root.hidden=true}
+function close(){stopRanking();if(root)root.hidden=true}
+let rankSubscription=null;
+function stopRanking(){
+ const previous=rankSubscription;
+ rankSubscription=null;
+ previous?.unsubscribe?.();
+}
+function watchRanking(){
+ if(tab!=='ranking'||root.hidden||!uid()||!db())return stopRanking();
+ if(rankSubscription?.user===uid())return;
+ stopRanking();
+ const user=uid(),sub=rankSubscription={user};
+ const current=()=>rankSubscription===sub&&uid()===user&&!root.hidden&&tab==='ranking';
+ const failed=()=>{if(current()){stopRanking();notice('Ranking sem sincronização. Abra a aba novamente para tentar atualizar.')}};
+ try{
+  sub.unsubscribe=db().collection('pontoCorrido').doc(user).onSnapshot({includeMetadataChanges:true},snap=>{
+   if(!current()||!snap.exists||snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;
+   const data=snap.data();
+   if(!(Number(data.clientUpdatedAt)>Number(state.clientUpdatedAt||0))||
+      !Array.isArray(data.teams)||!Array.isArray(data.matches))return;
+   if((data.activeMode||'normal')!==state.activeMode){
+    notice('Outra modalidade foi salva. Reabra o Ponto Corrido para carregar as alterações.');
+    return;
+   }
+   state={...clone(AP_PC_EMPTY),...data};
+   saveLocal();render();
+  },failed);
+ }catch{failed()}
+}
 function shell(inner){pcModesInit();const modeButtons=[{id:'normal',name:'📅 Dia + Temporada'},...state.customModes.map(m=>({id:m.id,name:m.name}))].map(m=>`<button type="button" data-mode="${esc(m.id)}" class="${state.activeMode===m.id?'active':'secondary'}">${esc(m.name)}</button>`).join('');const tabs=[['painel','🏠 Início'],['inicio','⚙️ Configuração'],['times','🛡️ Equipes / Banners'],['dias','📅 Tabela do dia'],['temporadas','🏆 Temporadas'],['direto','⚡ Pontuação direta'],['ranking','📊 Ranking'],['jogadores','🎯 Top Kill'],['mvp','👑 MVP'],['regras','📐 Regras']];root.innerHTML=`<div class="apPcWrap"><div class="apPcHeader"><b>🏆 ANALISTA PRO · PONTO CORRIDO</b><button data-act="close" class="secondary">✕ Fechar</button></div><div class="apPcModeBar"><strong>ESCOLHA SUA MODALIDADE</strong><div class="apPcModeChoices">${modeButtons}</div><div class="apPcModeAdd"><input id="apPcNewModeName" maxlength="36" placeholder="Nome da modalidade personalizada"><button type="button" data-act="addmode">＋ Adicionar modo</button></div><small>Dia + Temporada compartilham os resultados do X-Treino normal. Intensivo, Liga e modos personalizados possuem times, banners e tabelas próprios.</small></div><div class="apPcTabs">${tabs.filter(([k])=>k!=='temporadas'||state.activeMode==='normal').map(([k,v])=>`<button class="${tab===k?'active':'secondary'}" data-tab="${k}">${v}</button>`).join('')}</div><div id="apPcStatus"></div>${inner}</div>`}
 function pcSeasons(){return Array.isArray(state.seasons)?state.seasons:[]}
 function pcActive(){return pcSeasons().find(x=>x.id===state.activeSeasonId)||null}
 function pcSeasonDays(){const ss=pcActive();return (state.manualDays||[]).filter(d=>!ss||d.seasonId===ss.id||(!d.seasonId&&ss.legacy)).sort((a,b)=>(b.date||'').localeCompare(a.date||''))}
 function pcDayRows(days){const totals=new Map();for(const d of days){for(const r of d.teams||[]){let x=totals.get(r.teamId)||{points:0,kills:0,booyah:0};x.points+=Math.max(0,+r.points||0);x.kills+=Math.max(0,+r.kills||0);x.booyah+=Math.max(0,+r.booyah||0);totals.set(r.teamId,x)}}if(window.APTeamGroups)return window.APTeamGroups.mergeDayRows(days,state.teams);return [...totals].map(([id,v])=>({...v,team:state.teams.find(t=>t.id===id)})).filter(x=>x.team).sort((a,b)=>b.points-a.points||b.kills-a.kills)}
 function pcResultsTable(rows){return `<div class="apPcScroll"><table class="apPcTable"><thead><tr><th>TOP</th><th>Equipe</th><th>PTS</th><th>Booyah</th><th>Kills</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i<3?['💎','🥇','🥈'][i]:i+1}</td><td>${r.team.logo?`<img loading="lazy" style="width:34px;height:34px;object-fit:cover;border-radius:7px;vertical-align:middle;margin-right:7px" src="${esc(r.team.logo)}">`:''}${esc(r.team.name)}${window.APTeamGroups?window.APTeamGroups.chips(r.team)+window.APTeamGroups.editBtn(r):''}</td><td class="apPcGold">${r.points}</td><td>${r.booyah||''}</td><td>${r.kills}</td></tr>`).join('')}</tbody></table></div>`}
-function render(){if(!root||root.hidden)return;pcModesInit();const c=calc();let body='';
+function render(){if(!root||root.hidden)return;pcModesInit();watchRanking();const c=calc();let body='';
 if(tab==='painel'){const isNormal=state.activeMode==='normal';body=`<div class="apPcCard apPcHome"><h2>🏆 ${esc(pcModeTitle())}</h2><p class="apPcMuted">${isNormal?'O X-Treino do dia alimenta a temporada automaticamente.':'Esta modalidade tem equipes, datas, banners, pontos e classificação independentes.'}</p><div class="apPcQuickGrid"><button data-tab="inicio">⚙️ Nome, data e banner</button><button data-tab="times">🛡️ Cadastrar equipes e logos</button><button data-tab="dias">📅 Tabela do dia</button>${isNormal?'<button data-tab="temporadas">🏆 Criar / escolher temporada</button>':''}<button data-tab="direto">⚡ Pontuação direta</button><button data-tab="rodadas">🎮 Registrar quedas</button><button data-tab="ranking">📊 Ranking e compartilhamento</button><button data-tab="podio">👑 TOP 3</button><button data-tab="jogadores">🎯 TOP Kill</button><button data-tab="mvp">👑 MVP do Dia</button><button data-tab="regras">📐 Regras e pontos</button></div><p class="apPcMuted">Jogadores são opcionais no cadastro das equipes. Uma única liberação do Ponto Corrido permite utilizar todas as modalidades.</p></div>`;}
 if(tab==='mvp')body=apMvpTab();
 if(tab==='inicio')body=`<div class="apPcCard"><h2>🏆 Campeonato · Ponto Corrido</h2><p class="apPcMuted">Estas opções não alteram o Campeonato normal.</p><label>Nome do Ponto Corrido<input id="apPcName" value="${esc(state.name)}" placeholder="Nome do treino"></label><label>Banner do campeonato — selecionar da galeria<input type="file" id="apPcBanner" accept="image/*"></label>${state.banner?`<img loading="lazy" decoding="async" src="${esc(state.banner)}" alt="Banner cadastrado" style="width:100%;max-height:170px;object-fit:cover;border-radius:12px">`:''}<label>🕒 Horários das quedas / treinos<textarea id="apPcSchedule" rows="3" placeholder="Ex.: Queda 1 — 19:00; Queda 2 — 19:40">${esc(state.schedule||'')}</textarea></label><label>🎨 Cor do tema do Ponto Corrido<input id="apPcTheme" type="color" value="${esc(state.themeColor||'#18c8ff')}"></label><label>Data inicial<input type="date" id="apPcStart" value="${esc(state.start)}"></label><label>Data final<input type="date" id="apPcEnd" value="${esc(state.end)}"></label><button data-act="info">💾 Salvar configuração</button><button data-tab="times">👥 Cadastrar times, logos e fotos dos jogadores</button></div><div class="apPcCard"><h3>🔗 Link público fixo</h3><p class="apPcMuted">Os visitantes veem a tabela e os horários, mas não editam. O mesmo link é atualizado.</p><button data-act="publish">Publicar / atualizar link fixo</button><button type="button" data-act="unpublish" class="secondary">Despublicar tabela</button><button data-act="copylink">📋 Copiar meu link</button></div>`;
@@ -2445,7 +2475,7 @@ const eDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.slice(8,10)+'/'+d.slice(5,7)+'/'+
 const datedOptions=[...new Set(dated.map(d=>d.date))].sort().reverse();
 const seasonOptions=seasons.map(ss=>`<option value="${e(ss.id)}">${e(ss.name)}</option>`).join('');
 const monthOptions=[...new Set(datedOptions.map(d=>d.slice(0,7)))].sort().reverse().map(d=>`<option value="${e(d)}">${e(d.slice(5,7)+'/'+d.slice(0,4))}</option>`).join('');
-const dayOptions=datedOptions.map(d=>`<option value="${e(d)}">${e(eDate(d))}</option>`).join('');
+const dayOptions=datedOptions.map(d=>`<option value="${e(d)}">${e(eDate(d))}</option>`).join('')+'<option value="geral">🏆 Classificação geral</option>';
 const publicNavigator=`<section class="ppSection" id="ppPeriodPanel"><div class="ppHeading"><h2>🏆 Classificação</h2><p>Resultados oficiais por dia ou por temporada.</p></div><div class="ppPeriodTabs"><button type="button" id="ppTabDay" class="ppPeriodActive">📅 Tabela do dia</button><button type="button" id="ppTabSeason">🏆 Temporada</button></div><div id="ppSeasonSelectBox" hidden><label>Temporada<select id="ppPeriodSeason">${seasonOptions||'<option value="">Sem temporada cadastrada</option>'}</select></label></div><div id="ppDaySelectBox"><label>Dia do treino<select id="ppPeriodDay">${dayOptions}</select></label></div><div id="ppSeasonDaySelectBox" hidden><label>Consultar um dia desta temporada<select id="ppSeasonDay"><option value="">🏆 Classificação geral da temporada</option></select></label></div><div id="ppPeriodResults" aria-live="polite"></div></section>`;
 const img=(url,cl,alt)=>url?`<img class="${cl}" src="${e(url)}" alt="${e(alt)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.style.opacity='0.35'">`:cl.toLowerCase().includes("player")||cl.toLowerCase().includes("podlogo")&&players.some(p=>p.name===alt)?`<img class="${cl}" src="${window.apPlayerAvatar({name:alt})}" alt="${e(alt)}" loading="lazy" decoding="async">`:`<div class="${cl} ppPlaceholder">✦</div>`;
 const section=(name,sub,content)=>`<section class="ppSection"><div class="ppHeading"><h2>${name}</h2>${sub?`<p>${sub}</p>`:''}</div>${content}</section>`;
@@ -2649,6 +2679,7 @@ const keep=seasonDay.value;
 seasonDay.innerHTML='<option value="">🏆 Classificação geral da temporada</option>'+dates.map(d=>`<option value="${e(d)}">${e(eDate(d))}</option>`).join('');
 if(dates.includes(keep))seasonDay.value=keep;
 }
+const geral=!isSeason&&day.value==='geral';
 const filtered=dated.filter(d=>isSeason?(d.seasonId===season.value&&(!seasonDay.value||d.date===seasonDay.value)):d.date===day.value);
 const mvpArea=document.getElementById('ppMvpCards');
 if(mvpArea){
@@ -2657,7 +2688,7 @@ const seasonDates=new Set(dated.filter(d=>d.seasonId===season.value).map(d=>d.da
 const isoMv=s=>{s=String(s||'');const q=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);return q?q[3]+'-'+q[2]+'-'+q[1]:s};
 const ssMv=seasons.find(x=>x.id===season.value);
 const naTemp=m=>{const d=isoMv(m.date);return seasonDates.has(d)||!!(ssMv&&ssMv.start&&ssMv.end&&d>=ssMv.start&&d<=ssMv.end)};
-const selectedMvps=allMvps.filter(m=>isSeason?(naTemp(m)&&(!seasonDay.value||isoMv(m.date)===seasonDay.value)):isoMv(m.date)===day.value)
+const selectedMvps=geral?allMvps.slice():allMvps.filter(m=>isSeason?(naTemp(m)&&(!seasonDay.value||isoMv(m.date)===seasonDay.value)):isoMv(m.date)===day.value)
 .slice().sort((a,b)=>isoMv(b.date).localeCompare(isoMv(a.date)));window.__ppSelMv=selectedMvps;
 if(window.APXK&&APXK.mvp&&APXK.mvp(mvpArea,{lista:selectedMvps,isSeason,umDia:!!(isSeason&&seasonDay.value),teams}));else{
 const card=m=>{const team=teams.find(t=>String(t.id)===String(m.teamId||'')||String(t.name||'').trim().toLowerCase()===String(m.team||'').trim().toLowerCase());const photo=m.photo||team?.logo||'';return `<div class="apMvpPremium"><div class="apMvpHeader"><h2>🏆 ${isSeason?'MVP DA TEMPORADA':'MVP DO DIA'}</h2><span class="apMvpDate">${e(m.date||'')} · Queda ${num(m.round||1)}</span></div>${photo?`<img class="apMvpPortrait" src="${e(photo)}" alt="Foto de ${e(m.name)}" onerror="this.style.visibility='hidden'">`:'<div class="apMvpPortrait apMvpPlaceholder">👑</div>'}<h3>${e(m.name)}</h3><span class="apMvpPlayerId">${m.playerId?`ID: ${e(m.playerId)}`:''}</span><b>${e(m.team||team?.name||'')}</b><div class="apMvpKills">${num(m.kills)} <small>KILLS</small></div></div>`};
@@ -2671,13 +2702,13 @@ const prev=totals.get(r.teamId)||{points:0,kills:0,booyah:0};
 prev.points+=num(r.points);prev.kills+=num(r.kills);prev.booyah+=num(r.booyah);totals.set(r.teamId,prev);
 for(const [pid,k] of Object.entries(r.playerKills||{}))killPlayers.set(pid,(killPlayers.get(pid)||0)+num(k));
 }
-const standings=window.APTeamGroups?window.APTeamGroups.mergeTotals(totals,filtered.map(d=>d.rows),teams):[...totals].map(([id,t])=>({...t,team:byId.get(id)})).filter(x=>x.team).sort((a,b)=>b.points-a.points||b.kills-a.kills||b.booyah-a.booyah);
-if(isSeason&&!seasonDay.value&&killPlayers.size===0&&dated.length===0){
+const standings=geral?rank.map(team=>({team,points:team.points,kills:team.kills,booyah:team.booyah})):window.APTeamGroups?window.APTeamGroups.mergeTotals(totals,filtered.map(d=>d.rows),teams):[...totals].map(([id,t])=>({...t,team:byId.get(id)})).filter(x=>x.team).sort((a,b)=>b.points-a.points||b.kills-a.kills||b.booyah-a.booyah);
+if(geral||(isSeason&&!seasonDay.value&&killPlayers.size===0&&dated.length===0)){
 for(const p of players){if(p.kills>0)killPlayers.set(p.id,p.kills)}
 }
 const topPlayers=[...killPlayers].map(([id,kills])=>({player:byPlayer.get(id),kills})).filter(x=>x.player&&x.kills>0).sort((a,b)=>b.kills-a.kills);
 const ss=seasons.find(x=>x.id===season.value);
-const label=isSeason?(seasonDay.value?'Dia '+eDate(seasonDay.value)+' · '+(ss?.name||'Temporada'):'Geral · '+(ss?.name||'Temporada')):'Dia '+(day.value?eDate(day.value):'sem registro');
+const label=geral?'Classificação geral':isSeason?(seasonDay.value?'Dia '+eDate(seasonDay.value)+' · '+(ss?.name||'Temporada'):'Geral · '+(ss?.name||'Temporada')):'Dia '+(day.value?eDate(day.value):'sem registro');
 const tableRows=standings.slice(0,podiumLimit).map((r,i)=>`<tr class="apFloatingRankRow" style="--ap-row-delay:${-(i%7)*0.41}s;--ap-row-index:${i}"><td><span class="ppPosition">${i<3?['💎 TOP 1','🥇 TOP 2','🥈 TOP 3'][i]:i+1+'º'}</span></td><td><div class="ppName">${img(r.team.logo,'ppTiny',r.team.name)}<b>${e(r.team.name)}${window.APTeamGroups?window.APTeamGroups.chips(r.team,1):''}</b></div></td><td class="ppPoints">${r.points}</td><td>${r.booyah||''}</td><td>${r.kills}</td></tr>`).join('');
 const playerRows=topPlayers.map((x,i)=>`<div class="ppPlayer"><span class="ppNumber">${i+1}</span>${img(x.player.photo,'ppPlayerPhoto',x.player.name)}<div class="ppPlayerName"><strong>${e(x.player.name)}</strong><small>${e(x.player.team)}</small></div><div class="ppKill"><b>${x.kills}</b><small>KILLS</small></div></div>`).join('');
 const visibleTeams=standings.length?standings.map(x=>x.team):(!dated.length?rank:[]);
@@ -2708,21 +2739,20 @@ if(!shortCode&&!fixed){document.body.innerHTML='<main style="padding:32px;color:
 const code=shortCode?rawCode:base,forcedMode=mode||'';
 const collection=shortCode?'campPub':'publicChampionships';
 try{localStorage.removeItem('ap_pub_cache_v2_'+rawCode)}catch{}
-const view=pub=>{const chosen=forcedMode||(document.getElementById('ppModePicker')?.value||'normal');const key=pub.publicModes?.[chosen]?chosen:'normal';const sel=pub.publicModes?.[key];return sel?{...pub,...sel,publicModes:pub.publicModes,customModes:pub.customModes,__displayMode:key}:pub};
+const view=pub=>{const chosen=document.getElementById('ppModePicker')?.value||forcedMode||'normal';const key=pub.publicModes?.[chosen]?chosen:'normal';const sel=pub.publicModes?.[key];return sel?{...pub,...sel,publicModes:pub.publicModes,customModes:pub.customModes,__displayMode:key}:pub};
 const badge=(txt,kind)=>{let b=document.getElementById('apPubSync');if(!b){b=document.createElement('div');b.id='apPubSync';b.setAttribute('role','status');document.body.append(b)}b.textContent=txt;b.className=kind||'';clearTimeout(b.__t);if(kind==='ok')b.__t=setTimeout(()=>b.remove(),2600)};
 const css=document.createElement('style');css.textContent='#apPubSync{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483600;max-width:calc(100vw - 24px);padding:9px 14px;border-radius:999px;font:700 12px system-ui;color:#e8f6ff;background:#0c2236ee;border:1px solid #2f8fc8;box-shadow:0 6px 20px #0008;text-align:center}#apPubSync.warn{border-color:#e0a83a;color:#ffe2a6}#apPubSync.ok{border-color:#3ddc97;color:#c9ffe6}#apPubLoading{min-height:100vh;display:grid;place-items:center;background:#060d17;color:#cfe8ff;font:600 15px system-ui}#apPubLoading i{display:block;width:38px;height:38px;margin:0 auto 12px;border-radius:50%;border:3px solid #1d4a6b;border-top-color:#45d1ff;animation:apPubSpin .8s linear infinite}@keyframes apPubSpin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){#apPubLoading i{animation:none}}';
-const keepState=()=>{const g=id=>document.getElementById(id);return {busca:g('ppPeriodResults')?.dataset.busca,season:g('ppTabSeason')?.classList.contains('ppPeriodActive'),ps:g('ppPeriodSeason')?.value,pd:g('ppPeriodDay')?.value,sd:g('ppSeasonDay')?.value,pl:g('ppPodiumLimit')?.value,y:scrollY}};
+const keepState=()=>{const g=id=>document.getElementById(id);return {busca:g('ppPeriodResults')?.dataset.busca,season:g('ppTabSeason')?.classList.contains('ppPeriodActive'),ps:g('ppPeriodSeason')?.value,pd:g('ppPeriodDay')?.selectedIndex>0?g('ppPeriodDay').value:null,sd:g('ppSeasonDay')?.value,pl:g('ppPodiumLimit')?.value,y:scrollY}};
 const restore=k=>{if(!k)return;const g=id=>document.getElementById(id);const set=(id,v)=>{const el=g(id);if(el&&v!=null&&[...el.options].some(o=>o.value===v)){el.value=v;el.dispatchEvent(new Event('change'))}};
 if(k.season)g('ppTabSeason')?.click();set('ppPeriodSeason',k.ps);set('ppPeriodDay',k.pd);set('ppSeasonDay',k.sd);set('ppPodiumLimit',k.pl);const busca=document.querySelector('[data-filtro-equipe]');if(busca&&k.busca){busca.value=k.busca;busca.oninput()}requestAnimationFrame(()=>scrollTo(0,k.y))};
 let lastJson='',shown=false,first=true;
-const paint=pub=>{const k=shown?keepState():null;window.__apPcPublicSource=pub;renderPublicPremium(view(pub));document.head.append(css);shown=true;if(forcedMode){const picker=document.getElementById('ppModePicker');if(picker&&[...picker.options].some(o=>o.value===forcedMode))picker.value=forcedMode}restore(k)};
+const paint=pub=>{const k=shown?keepState():null;window.__apPcPublicSource=pub;renderPublicPremium(view(pub));document.head.append(css);shown=true;restore(k)};
 if(!shown){document.body.innerHTML='<main id="apPubLoading" role="status" aria-busy="true" class="apx-load-wrap">'+(window.APXLoader?APXLoader.html('Carregando tabela…'):'<div><i></i>Carregando tabela…</div>')+'</main>';document.head.append(css)}
 
-let stop,done=false,verified=false,retry,deadline;
-const abort=new AbortController();
+let stop,done=false,verified=false,retry,deadline,abort,live=false;
 window.addEventListener?.('pagehide',()=>{done=true;cancel();stop?.();delete window.__apPcPublicSource},{once:true});
 window.addEventListener?.('pageshow',ev=>{if(ev.persisted)location.reload()});
-function cancel(){clearTimeout(retry);clearTimeout(deadline);abort.abort()}
+function cancel(){clearTimeout(retry);clearTimeout(deadline);abort?.abort()}
 function fail(message){
  if(done)return;
  done=true;cancel();stop?.();delete window.__apPcPublicSource;
@@ -2736,7 +2766,7 @@ function display(fresh){
  if(done)return;
  if(fresh?.published!==true)return fail(unavailable);
  if(window.pcPublicTable)fresh=pcPublicTable(fresh);
- verified=true;cancel();
+ verified=true;clearTimeout(deadline);if(live)cancel();
  try{
   const json=JSON.stringify(fresh);
   if(json!==lastJson){paint(fresh);lastJson=json}
@@ -2754,9 +2784,18 @@ function decode(v){
  return v.stringValue??v.booleanValue??v.doubleValue??v.timestampValue??null;
 }
 let requested=false;
+function canRefresh(){return !done&&!live&&!document.hidden&&navigator.onLine!==false}
+function schedule(){
+ clearTimeout(retry);
+ if(canRefresh())retry=setTimeout(readOnce,20000);
+}
+document.addEventListener?.('visibilitychange',readOnce);
+window.addEventListener?.('online',readOnce);
 async function readOnce(){
- if(requested||done||verified)return;
- requested=true;
+ if(requested||!canRefresh())return;
+ requested=true;clearTimeout(retry);
+ const controller=abort=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),10000);
  try{
   const headers={};
   try{
@@ -2769,15 +2808,16 @@ async function readOnce(){
     }finally{clearTimeout(timer)}
    }
   }catch{}
-  if(done||verified)return;
-  const response=await fetch('https://firestore.googleapis.com/v1/projects/analista-ff/databases/(default)/documents/'+collection+'/'+encodeURIComponent(code),{headers,credentials:'omit',cache:'no-store',signal:abort.signal});
-  if(done||verified)return;
-  if(response.status===403&&!headers['X-Firebase-AppCheck']&&window.firebase?.appCheck)return;
+  if(done||live||controller.signal.aborted)return;
+  const response=await fetch('https://firestore.googleapis.com/v1/projects/analista-ff/databases/(default)/documents/'+collection+'/'+encodeURIComponent(code),{headers,credentials:'omit',cache:'no-store',signal:controller.signal});
+  if(done||live||controller.signal.aborted)return;
+  if(!verified&&response.status===403&&!headers['X-Firebase-AppCheck']&&window.firebase?.appCheck)return;
   if(response.status===403||response.status===404)return fail(unavailable);
   if(!response.ok)return;
   const doc=await response.json();
-  if(!done&&!verified)display(decode({mapValue:doc}));
- }catch{} // O listener ainda pode responder até o prazo final.
+  if(!done&&!live&&!controller.signal.aborted)display(decode({mapValue:doc}));
+ }catch{if(verified&&!done&&!live)badge('Sem conexão. Tentando atualizar…','warn')}
+ finally{clearTimeout(timeout);requested=false;schedule()}
 }
 deadline=setTimeout(()=>fail('O servidor não respondeu. Confira a internet e tente novamente.'),15000);
 retry=setTimeout(readOnce,2200);
@@ -2788,14 +2828,14 @@ try{
  stop=db().collection(collection).doc(code).onSnapshot({includeMetadataChanges:true},snap=>{
   if(done)return;
   if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites){
+   if(live&&snap.metadata.fromCache){live=false;schedule()}
    if(!shown)badge('Verificando publicação no servidor…');
    return;
   }
-  display(snap.exists?snap.data():null);
+  live=true;display(snap.exists?snap.data():null);
  },err=>{
   if(/permission-denied|unauthenticated/.test(err.code))return fail(unavailable);
-  if(verified)badge('Atualizações pausadas. Recarregue a tabela.','warn');
-  else readOnce();
+  live=false;readOnce();
  });
  if(done)stop?.();
 }catch{readOnce()}
