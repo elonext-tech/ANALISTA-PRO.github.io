@@ -5,7 +5,7 @@ async function open(id='abcd2345'){
  const timers=new Map(),fields={pubReason:{},pubRetry:{}};
  const c={location:{search:'?camp='+id},URLSearchParams,AbortController,encodeURIComponent,navigator:{onLine:true},
   timers,fields,setTimeout(f,t){timers.set(t,f);return t},clearTimeout(t){timers.delete(t)},
-  document:{body:{append(){}},head:{append(){}},getElementById:id=>fields[id],createElement:()=>({setAttribute(){}})},
+  document:{addEventListener:(event,fn)=>c[event]=fn,body:{append(){}},head:{append(){}},getElementById:id=>fields[id],createElement:()=>({setAttribute(){}})},
   sessionStorage:{getItem:()=>true},localStorage:{removeItem(){}},
   db:()=>({collection:col=>({doc:key=>({onSnapshot(options,next,error){Object.assign(c,{col,key,options,next,error});return ()=>c.stopped=true}})})}),
   renderPublicPremium:data=>c.view=data};
@@ -38,4 +38,58 @@ test('dados locais ou despublicados não são exibidos',async()=>{
  const c=await open();c.next({exists:true,metadata:{fromCache:true},data:()=>({published:true})});
  c.next({exists:true,data:()=>({published:false})});
  assert.equal(c.view,undefined);assert.ok(c.stopped);
+});
+test('HTTP acompanha resultados até a conexão contínua voltar',async()=>{
+ const c=await open();
+ c.scrollY=0;c.requestAnimationFrame=()=>{};c.document.querySelector=()=>null;
+ let n=0;
+ c.fetch=async()=>({ok:true,json:async()=>({fields:{published:{booleanValue:true},name:{stringValue:String(++n)}}})});
+ await c.timers.get(2200)();
+ await c.timers.get(20000)();
+ assert.equal(c.view.name,'2');
+ c.next({exists:true,data:()=>({published:true,name:'3'})});
+ assert.equal(c.view.name,'3');
+ assert.equal(c.timers.size,0);
+});
+test('App Check atrasado recebe nova tentativa antes de expirar',async()=>{
+ const c=await open();
+ let tries=0;
+ c.firebase={appCheck:()=>({getToken:async()=>++tries===1?{}:{token:'demo'}})};
+ c.fetch=async(url,{headers})=>headers['X-Firebase-AppCheck']==='demo'?
+  {ok:true,json:async()=>({fields:{published:{booleanValue:true},name:{stringValue:'Liga'}}})}:{status:403};
+ await c.timers.get(2200)();
+ assert.ok(c.timers.has(750));
+ await c.timers.get(750)();
+ assert.equal(c.view.name,'Liga');assert.ok(!c.timers.has(15000));
+});
+test('falha temporária recupera, retirada da publicação encerra o acesso',async()=>{
+ const c=await open();
+ c.fetch=async()=>({status:503});
+ await c.timers.get(2200)();
+ c.fetch=async()=>({ok:true,json:async()=>({fields:{published:{booleanValue:true}}})});
+ await c.timers.get(750)();assert.equal(c.view.published,true);
+ c.fetch=async()=>({status:403});await c.timers.get(20000)();
+ assert.ok(c.stopped);assert.equal(c.__apPcPublicSource,undefined);
+});
+test('links vazios ou inválidos são recusados antes de consultar o banco',async()=>{
+ for(const id of ['','a/b','pc-x__..']){
+  const c=await open(id);assert.match(c.document.body.innerHTML,/inválido/);assert.equal(c.key,undefined);
+ }
+});
+test('falha no contador não interrompe o campeonato',async()=>{
+ const c=await open();
+ c.sessionStorage={getItem:()=>null,setItem(){},removeItem(){}};
+ c.firebase={firestore:{FieldValue:{serverTimestamp:()=>0}}};
+ c.db=()=>({collection:()=>({add:async()=>{throw Error('contador')}})});
+ c.next({exists:true,data:()=>({published:true,name:'Visível'})});
+ assert.equal(c.view.name,'Visível');assert.ok(!c.stopped);
+});
+test('aba oculta pausa o prazo até o visitante voltar',async()=>{
+ const c=await open();
+ c.document.hidden=true;c.visibilitychange();
+ assert.equal(c.timers.size,0);
+ c.fetch=async()=>({ok:true,json:async()=>({fields:{published:{booleanValue:true}}})});
+ c.document.hidden=false; c.visibilitychange();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(c.view.published,true);assert.equal(c.timers.has(15000),false);
 });
