@@ -2064,11 +2064,16 @@ const u=uid();
 if(!u||!db()){notice('Salvo neste aparelho. Entre na conta para sincronizar.');return false;}
 try{
 const record=pcCleanFirestore(clone(state));
+if(record.activeMode&&record.modeData?.[record.activeMode]&&new Blob([JSON.stringify(record)]).size>840000){
+ const active=record.modeData[record.activeMode];
+ for(const key of Object.keys(active))if(JSON.stringify(active[key])===JSON.stringify(record[key]))delete active[key];
+}
 record.ownerUid=u;
 record.clientUpdatedAt=state.clientUpdatedAt;
 record.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
-if(new Blob([JSON.stringify({...record,updatedAt:null})]).size>850000)
-throw Error('Dados grandes demais para o Firestore. Reduza as fotos ou use links do ANALISTA CLOUD.');
+if(new Blob([JSON.stringify({...record,updatedAt:null})]).size>850000){
+ notice('Campeonato acima de 850 KB. Reduza as imagens ou os resultados para sincronizar.');return false;
+}
 await db().collection('pontoCorrido').doc(u).set(record,{merge:false});
 }catch(e){notice('Salvo neste aparelho, mas não sincronizou: '+(window.APErro?APErro(e):(e.code||e.message)));return false;}
 if(revision!==persist.revision||uid()!==u||state!==original||state.activeMode!==mode)return false;
@@ -2076,25 +2081,52 @@ notice(inlinePhotos?'Tabela salva no Firebase com as fotos incorporadas.':'Confi
 try{
 if(syncPublic&&uid()===u){
 const publicRef=db().collection('publicChampionships').doc('pc-'+u);
-const payload=pcCleanFirestore(pcPublicTable({...state,publicModes:pcPublicModes()}));
-payload.ownerUid=u;payload.published=true;
-payload.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
-if(new Blob([JSON.stringify({...payload,updatedAt:null})]).size>850000)
-throw Error('As imagens deixam o documento público muito grande. Use links do ANALISTA CLOUD.');
-const atalhos=await window.APLinkCurto?.atalhos(u)||[];
+const payload=pcPayload(u);
 const publicada=await db().runTransaction(async tx=>{
  const atual=await tx.get(publicRef);
  if(revision!==persist.revision)return false;
  if(uid()!==u)throw Error('Conta alterada');
  if(!atual.exists||atual.data()?.published!==true)return false;
  tx.set(publicRef,payload);
- window.APLinkCurto?.gravar(tx,atalhos,payload);return true;
+ return true;
 });
-if(publicada)notice(inlinePhotos?'Tabela pública atualizada com as fotos incorporadas.':'Configurações salvas e tabela pública atualizada.');
+if(publicada){
+ const curtos=await pcSincronizarLinks(u);
+ if(uid()===u)notice(curtos?'Configurações salvas e tabela pública atualizada.':'Tabela fixa atualizada. Não foi possível confirmar todos os links curtos.');
+}
 }
 }catch(e){notice('Configurações salvas no Firebase. A tabela pública não foi atualizada: '+(window.APErro?APErro(e):(e.code||e.message)));}
 try{await db().collection('appAudit').add({ownerUid:u,kind:'pontoCorrido',action:type,recordId:u,summary:state.name,createdAt:window.firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn('Auditoria opcional:',e)}
 return true;
+}
+function pcPayload(u){
+ const data=pcCleanFirestore(pcPublicTable({...state,publicModes:pcPublicModes()}));
+ data.ownerUid=u;data.published=true;
+ const size=()=>new Blob([JSON.stringify(data)]).size;
+ if(size()>850000){
+  // O leitor sobrepõe a modalidade à raiz. Omita apenas valores idênticos.
+  const active=data.publicModes?.[data.activeMode||'normal'];
+  if(active)for(const key of Object.keys(active)){
+   if(JSON.stringify(data[key])===JSON.stringify(active[key]))delete active[key];
+  }
+ }
+ if(size()>850000)throw Object.assign(Error(),{code:'pc-size'});
+ data.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
+ return data;
+}
+async function pcSincronizarLinks(u){
+ const api=window.APLinkCurto;
+ if(!api||uid()!==u)return false;
+ let timer;
+ async function sync(){
+  const codes=await api.atalhos(u);
+  if(uid()!==u)return false;
+  const resultados=await Promise.allSettled(codes.map(c=>api.espelha(u,c)));
+  return resultados.every(r=>r.status==='fulfilled');
+ }
+ try{
+  return await Promise.race([sync(),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),6000)})]);
+ }catch{return false}finally{clearTimeout(timer)}
 }
 async function loadCloud(){apPcSwitchAccount();const u=uid();if(!u||!db())return;try{const own=JSON.parse(localStorage.getItem(userKey())||'null');if(own&&Array.isArray(own.teams))state={...state,...own};const original=state,revision=persist.revision,mode=state.activeMode;const snap=await db().collection('pontoCorrido').doc(u).get();if(uid()!==u||state!==original||revision!==persist.revision||mode!==state.activeMode)return;if(snap.exists){const data=snap.data();if(Array.isArray(data.teams)&&Array.isArray(data.matches)){const localTime=Number(own?.clientUpdatedAt||0);const cloudTime=Number(data.clientUpdatedAt||0);if(cloudTime>=Math.max(localTime,Number(state.clientUpdatedAt||0))){state={...clone(AP_PC_EMPTY),...data};saveLocal();render();}else{notice('Dados locais mais recentes preservados. Toque em Salvar para sincronizar.');}}}}catch(e){notice('Sem sincronização: '+(window.APErro?APErro(e):(e.code||e.message)))}}
 const id=()=>Math.random().toString(36).slice(2,11)+Date.now().toString(36);
@@ -2363,23 +2395,48 @@ if(a==='unpublish'){
  return;
 }
 if(a==='publish'){
-if(!uid()||!db())return notice('Para gerar link público, publique o index no GitHub e entre com sua conta Firebase.');
-const publisher=uid();try{if(!(await persist('campeonato publicado',false)))return;if(uid()!==publisher)return notice('Conta alterada. Abra o campeonato novamente.');const code='pc-'+publisher;state.id=code;saveLocal();
-const publicData=pcCleanFirestore(pcPublicTable({...state,publicModes:pcPublicModes()}));publicData.ownerUid=publisher;publicData.published=true;publicData.updatedAt=window.firebase.firestore.FieldValue.serverTimestamp();
-const dataSize=new Blob([JSON.stringify({...publicData,updatedAt:null})]).size;
-if(dataSize>850000)return notice('Muitas fotos no campeonato. Reduza as imagens antes de publicar (limite de segurança: 850 KB).');
-const atalhos=await window.APLinkCurto.atalhos(publisher);
-if(uid()!==publisher)return notice('Conta alterada. Abra o campeonato novamente.');
-const lote=db().batch();
-lote.set(db().collection('publicChampionships').doc(code),publicData);
-window.APLinkCurto.gravar(lote,atalhos,publicData);
-await lote.commit();
+if(!uid()||!db()||window.firebase.auth?.().currentUser?.isAnonymous)return notice('Entre com sua conta de organizador para publicar.');
+const publisher=uid(),origem=state,modo=state.activeMode;
+const vigente=()=>uid()===publisher&&state===origem&&state.activeMode===modo;
+const botao=typeof btn==='undefined'?null:btn;
+if(botao?.disabled)return;
+if(botao)botao.disabled=true;
+let etapa='salvar o campeonato';
+try{
+ notice('Salvando campeonato…');
+ if(!(await persist('campeonato publicado',false)))return;
+ if(!vigente())return notice('Conta ou modalidade alterada. Abra o campeonato novamente.');
+ const code='pc-'+publisher;
+ etapa='publicar a tabela fixa';
+ const publicData=pcPayload(publisher);
+ publicData.id=code;
+ const ref=db().collection('publicChampionships').doc(code);
+ notice('Publicando tabela fixa…');
+ try{await ref.set(publicData)}
+ catch(err){
+  const user=window.firebase.auth?.().currentUser;
+  if(!vigente()||user?.uid!==publisher||!/permission-denied|unauthenticated/.test(err?.code||''))throw err;
+  await user.getIdToken(true);
+  if(!vigente())return;
+  await ref.set(publicData);
+ }
+ if(!vigente())return;
+ state.id=code;saveLocal();
+ notice('Tabela fixa publicada. Conferindo links curtos…');
+ const curtos=await pcSincronizarLinks(publisher);
+ if(!vigente())return;
+ etapa='exibir o link';
 const url=new URL(window.location.origin+window.location.pathname);url.searchParams.set('camp',code);
 const fixedUrl=url.toString();
-try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(fixedUrl)}catch(copyErr){console.warn('Copiar link:',copyErr)}
-notice('Link público permanente: '+fixedUrl+' — Copie e compartilhe no WhatsApp.');
-const status=$('#apPcStatus');if(status){status.innerHTML='';const label=document.createElement('strong');label.textContent='🔗 Link fixo do seu Ponto Corrido';const field=document.createElement('input');field.readOnly=true;field.value=fixedUrl;field.style.cssText='display:block;width:100%;margin:8px 0;color:#fff';const copy=document.createElement('button');copy.type='button';copy.textContent='📋 Copiar link';copy.onclick=async()=>{try{await navigator.clipboard.writeText(fixedUrl);copy.textContent='✓ Link copiado'}catch(e){field.select();document.execCommand('copy')}};const share=document.createElement('button');share.type='button';share.textContent='📲 Compartilhar';share.onclick=async()=>{if(navigator.share){try{await navigator.share({title:state.name,url:fixedUrl})}catch(e){if(e.name!=='AbortError')(window.APUI?APUI.avisar:alert)(fixedUrl)}}else{field.select();(window.APUI?APUI.avisar:alert)('Copie o link acima para enviar no WhatsApp.')}};status.append(label,field,copy,share)}
-}catch(e){notice('Não foi possível publicar: '+(window.APErro?APErro(e):(e.code||e.message))+'. Confira a conexão e as regras da coleção publicChampionships no Firebase.')}return}
+try{navigator.clipboard?.writeText?.(fixedUrl)?.catch(()=>{})}catch{}
+notice('Link público permanente: '+fixedUrl+(curtos?'':' — Confira o link curto antes de compartilhar.'));
+const status=$('#apPcStatus');if(status){status.innerHTML='';const label=document.createElement('strong');label.textContent='🔗 Link fixo do seu Ponto Corrido';const field=document.createElement('input');field.readOnly=true;field.value=fixedUrl;field.style.cssText='display:block;width:100%;margin:8px 0;color:#fff';const copy=document.createElement('button');copy.type='button';copy.textContent='📋 Copiar link';copy.onclick=async()=>{try{await navigator.clipboard.writeText(fixedUrl);copy.textContent='✓ Link copiado'}catch(e){field.select();document.execCommand('copy')}};const share=document.createElement('button');share.type='button';share.textContent='📲 Compartilhar';share.onclick=async()=>{if(navigator.share){try{await navigator.share({title:state.name,url:fixedUrl})}catch(e){if(e.name!=='AbortError')(window.APUI?APUI.avisar:alert)(fixedUrl)}}else{field.select();(window.APUI?APUI.avisar:alert)('Copie o link acima para enviar no WhatsApp.')}};status.append(label,field,copy,share);
+if(!curtos){const aviso=document.createElement('p');aviso.textContent='Link fixo publicado. A atualização do link curto não foi confirmada. Use o link acima.';status.append(aviso)}
+status.scrollIntoView?.({block:'nearest'})}
+}catch(e){
+ if(vigente())notice(e.code==='pc-size'?'Tabela acima de 850 KB. Reduza as imagens ou os resultados antes de publicar.':'Não foi possível '+etapa+'. '+(window.APErro?APErro(e):'Confira a conexão e a conta do organizador.'));
+}finally{if(botao)botao.disabled=false}
+return}
 if(a==='poster'){
 const bgInput=$('#apPcPosterBg');if(bgInput?.files?.[0]){try{state.posterBackground=await readImage(bgInput.files[0]);await persist('fundo da tabela atualizado')}catch(err){return notice(err.message)}}
 const cvs=document.createElement('canvas');cvs.width=1080;cvs.height=1350;const g=cvs.getContext('2d');
@@ -7442,7 +7499,7 @@ return db().collection('campOwners').where('owner','==',u).limit(1).get({source:
 if(c||!cria)return c;c=novo();return db().collection('campOwners').doc(c).set({owner:u,em:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){return c})})
 .then(function(x){if(x)try{localStorage.setItem(K+u,x)}catch(e){}return x})}
 function espelha(u,c){const fs=db(),ref=fs.collection('publicChampionships').doc('pc-'+u);
-return fs.runTransaction(async tx=>{const s=await tx.get(ref);if(!s.exists)throw new Error('Publique o link fixo primeiro.');
+return fs.runTransaction(async tx=>{const s=await tx.get(ref);if(!s.exists||uid()!==u)throw new Error('Confira a conta e a publicação do link fixo.');
 var d=pcPublicTable(s.data()||{});delete d.id;d.published=d.published===true;d.updatedAt=firebase.firestore.FieldValue.serverTimestamp();
 tx.set(fs.collection('campPub').doc(c),d)})}
 function link(c){var u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('camp',c);return u.toString()}
