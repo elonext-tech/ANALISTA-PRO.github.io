@@ -84,3 +84,40 @@ test('leitura inicial atrasada não apaga rodada recém-salva no painel',async()
  await pending;
  assert.equal(c.state.name,'Nova');assert.deepEqual(c.notices,[]);
 });
+
+function withPhotos(fetch){
+ const c=setup();
+ Object.assign(c,{fetch,AbortController,setTimeout,clearTimeout,PC_CLOUD_BASE:'https://example.org'});
+ c.firebase.auth=()=>({currentUser:{uid:'abc',getIdToken:async()=>''}});
+ c.state.banner='data:image/png;base64,YQ==';
+ vm.runInNewContext(part('async function pcMovePhotosToCloud()', 'async function persist('),c);
+ return c;
+}
+test('falha de rede nas fotos preserva banner e pontos no painel e no link',async()=>{
+ const c=withPhotos(async()=>{throw TypeError('Failed to fetch')});
+ c.state.manualTotals={a:{points:42}};
+ assert.equal(await c.persist(),true);
+ for(const col of ['pontoCorrido','publicChampionships']){
+  const d=c.writes[col][0].data;
+  assert.equal(d.banner,'data:image/png;base64,YQ==');
+  assert.equal(d.manualTotals.a.points,42);
+ }
+});
+test('403 de upload não aciona a alternativa de rede',async()=>{
+ const c=withPhotos(async()=>({ok:false,status:403,json:async()=>({})}));
+ assert.equal(await c.persist(),false);
+ assert.deepEqual(c.writes,{});
+});
+test('indisponibilidade do upload respeita o tamanho máximo sem apagar fotos',async()=>{
+ const c=withPhotos(async()=>({ok:false,status:503}));
+ c.state.teams=Array.from({length:5},()=>({logo:'data:image/png;base64,'+'A'.repeat(180000)}));
+ assert.equal(await c.persist(),false);
+ assert.deepEqual(c.writes,{});
+ assert.ok(c.state.teams.every(t=>t.logo.length>180000));
+});
+test('sem imagens não depende do token do armazenamento',async()=>{
+ const c=withPhotos(async()=>{throw Error('upload inesperado')});
+ delete c.state.banner;
+ c.firebase.auth=()=>({currentUser:{uid:'abc',getIdToken:async()=>{throw Error('offline')}}});
+ assert.equal(await c.persist(),true);
+});

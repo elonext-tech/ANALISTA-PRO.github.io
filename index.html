@@ -2000,7 +2000,7 @@ async function pcMovePhotosToCloud(){
 const user=window.firebase?.auth?.().currentUser;
 if(!user)throw Error('Entre com sua conta Firebase antes de enviar fotos para a nuvem.');
 const original=state,modalidade=state.activeMode;
-const token=await user.getIdToken();
+let token;
 const check=()=>{if(state!==original||state.activeMode!==modalidade||uid()!==user.uid)throw Error('Conta alterada. Envio interrompido.')};
 check();
 const cache=new Map();let count=0;
@@ -2014,14 +2014,31 @@ const match=/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(val);
 if(!match)continue;
 let mime=match[1],data=match[2];
 if(data.length*3/4>300*1024)throw Error('Uma foto ultrapassa 300 KB. Reduza a imagem e tente novamente.');
+check();
+if(token===undefined)token=await user.getIdToken();
 check();notice('Enviando fotos ao ANALISTA CLOUD: '+(++count)+'...');
-const response=await fetch(PC_CLOUD_BASE+'/api/upload',{
+// Se o armazenamento de imagens estiver indisponível, o Firestore ainda pode salvar o documento completo.
+const controller=new AbortController();
+const timer=setTimeout(()=>controller.abort(),10000);
+let response,result;
+try{
+response=await fetch(PC_CLOUD_BASE+'/api/upload',{
+signal:controller.signal,
 method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
 body:JSON.stringify({name:'ponto-corrido-'+Date.now()+'-'+count+'.jpg',mime,data})
 });
-let result;try{result=await response.json()}catch{throw Error('Falha de conexão com o ANALISTA CLOUD.');}
-if(!response.ok)throw Error('ANALISTA CLOUD: '+(result.error||response.status));
+if(response.status>=500||response.status===408||response.status===429)
+ throw Error('Serviço de imagens temporariamente indisponível.');
+result=await response.json();
+}catch(err){
+ check();
+ if(response&&!response.ok&&response.status<500&&![408,429].includes(response.status))
+  throw Error('ANALISTA CLOUD: '+response.status);
+ throw Object.assign(Error('Serviço de imagens indisponível.'),{inlinePhotos:true});
+}finally{clearTimeout(timer)}
+if(!response.ok)throw Error('ANALISTA CLOUD: '+(result?.error||response.status));
 check();
+if(obj[key]!==val)continue;
 if(typeof result?.url!=='string'||!/^https:\/\//i.test(result.url))throw Error('Endereço da foto inválido. A imagem local foi preservada.');
 cache.set(val,result.url);obj[key]=result.url;
 }else if(val&&typeof val==='object')await walk(val);
@@ -2035,8 +2052,14 @@ const revision=persist.revision=(persist.revision||0)+1;
 const initialUser=uid(),original=state,mode=state.activeMode;
 state.clientUpdatedAt=Date.now();
 saveLocal();
-try{await pcMovePhotosToCloud();if(revision!==persist.revision||uid()!==initialUser||state!==original||state.activeMode!==mode)return false;saveLocal();}
-catch(e){notice('Não foi possível enviar fotos à nuvem: '+(window.APErro?APErro(e):e.message)+'; os dados locais foram mantidos.');return false;}
+let inlinePhotos=false;
+try{await pcMovePhotosToCloud()}
+catch(e){
+ if(!e.inlinePhotos){notice('Falha ao enviar fotos: '+(window.APErro?APErro(e):e.message));return false}
+ inlinePhotos=true;
+}
+if(revision!==persist.revision||uid()!==initialUser||state!==original||state.activeMode!==mode)return false;
+saveLocal();
 const u=uid();
 if(!u||!db()){notice('Salvo neste aparelho. Entre na conta para sincronizar.');return false;}
 try{
@@ -2049,7 +2072,7 @@ throw Error('Dados grandes demais para o Firestore. Reduza as fotos ou use links
 await db().collection('pontoCorrido').doc(u).set(record,{merge:false});
 }catch(e){notice('Salvo neste aparelho, mas não sincronizou: '+(window.APErro?APErro(e):(e.code||e.message)));return false;}
 if(revision!==persist.revision||uid()!==u||state!==original||state.activeMode!==mode)return false;
-notice('Configurações salvas no Firebase e neste aparelho.');
+notice(inlinePhotos?'Tabela salva no Firebase com as fotos incorporadas.':'Configurações salvas no Firebase e neste aparelho.');
 try{
 if(syncPublic&&uid()===u){
 const publicRef=db().collection('publicChampionships').doc('pc-'+u);
@@ -2067,7 +2090,7 @@ const publicada=await db().runTransaction(async tx=>{
  tx.set(publicRef,payload);
  window.APLinkCurto?.gravar(tx,atalhos,payload);return true;
 });
-if(publicada)notice('Configurações salvas e tabela pública atualizada.');
+if(publicada)notice(inlinePhotos?'Tabela pública atualizada com as fotos incorporadas.':'Configurações salvas e tabela pública atualizada.');
 }
 }catch(e){notice('Configurações salvas no Firebase. A tabela pública não foi atualizada: '+(window.APErro?APErro(e):(e.code||e.message)));}
 try{await db().collection('appAudit').add({ownerUid:u,kind:'pontoCorrido',action:type,recordId:u,summary:state.name,createdAt:window.firebase.firestore.FieldValue.serverTimestamp()});}catch(e){console.warn('Auditoria opcional:',e)}
