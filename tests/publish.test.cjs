@@ -121,3 +121,8 @@ test('sem imagens não depende do token do armazenamento',async()=>{
  c.firebase.auth=()=>({currentUser:{uid:'abc',getIdToken:async()=>{throw Error('offline')}}});
  assert.equal(await c.persist(),true);
 });
+test('projeção pública remove dados de acesso e cobrança em profundidade',()=>{
+ const c=setup();
+ const clean=c.pcPublicTable({teams:[{name:'Demo',perms:{a:true},accessToken:'privado',convite:'privado',payments:[1],players:[{name:'A',whatsapp:'privado',secret:'privado'}]}]});
+ assert.deepEqual(JSON.parse(JSON.stringify(clean)),{teams:[{name:'Demo',players:[{name:'A'}]}]});
+});
