@@ -1,4 +1,24 @@
+<!-- elonext-design:start -->
+<p align="center">
+<img src="icon-192.png" alt="ANALISTA PRO" width="88">
+</p>
+<!-- elonext-design:end -->
+
 # 🛡️ ANALISTA PRO
+
+<!-- elonext-badges:start -->
+[![EloNext Tech](https://img.shields.io/badge/ELONEXT-TECH-111827?style=for-the-badge&logo=github&logoColor=white)](https://github.com/elonext-tech)
+[![Linguagem](https://img.shields.io/github/languages/top/elonext-tech/ANALISTA-PRO.github.io?style=for-the-badge&color=2563EB&label=Linguagem)](https://github.com/elonext-tech/ANALISTA-PRO.github.io/search?type=code)
+[![Último commit](https://img.shields.io/github/last-commit/elonext-tech/ANALISTA-PRO.github.io/main?style=for-the-badge&color=EA580C&label=%C3%9Altimo%20commit)](https://github.com/elonext-tech/ANALISTA-PRO.github.io/commits/main/)
+[![Tamanho](https://img.shields.io/github/repo-size/elonext-tech/ANALISTA-PRO.github.io?style=for-the-badge&color=111827&label=Tamanho)](https://github.com/elonext-tech/ANALISTA-PRO.github.io)
+[![Última release](https://img.shields.io/github/v/release/elonext-tech/ANALISTA-PRO.github.io?style=for-the-badge&color=EA580C&label=%C3%9Altima%20release)](https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest)
+[![Actions](https://img.shields.io/badge/GITHUB-ACTIONS-2563EB?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/elonext-tech/ANALISTA-PRO.github.io/actions/workflows/verify.yml)
+<!-- elonext-badges:end -->
+
+<!-- elonext-navigation:start -->
+[Site oficial](https://elonext-tech.github.io/ANALISTA-PRO.github.io/) · [Android e transmissão](#android-e-transmissão) · [Verificação local](#verificação-local)
+<!-- elonext-navigation:end -->
+
 ### Plataforma de Gerenciamento e Análise de Campeonatos de Free Fire
 
 Bem-vindo ao **ANALISTA PRO**, uma plataforma desenvolvida para facilitar a organização de campeonatos, X-Treinos e análises de jogadores de Free Fire.
