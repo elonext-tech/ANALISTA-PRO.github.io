@@ -1,3 +1,9 @@
+<!-- elonext-design:start -->
+<p align="center">
+<img src="icon-192.png" alt="ANALISTA PRO" width="88">
+</p>
+<!-- elonext-design:end -->
+
 # 🛡️ ANALISTA PRO
 
 <!-- elonext-badges:start -->
@@ -8,6 +14,10 @@
 [![Última release](https://img.shields.io/github/v/release/elonext-tech/ANALISTA-PRO.github.io?style=for-the-badge&color=EA580C&label=%C3%9Altima%20release)](https://github.com/elonext-tech/ANALISTA-PRO.github.io/releases/latest)
 [![Actions](https://img.shields.io/badge/GITHUB-ACTIONS-2563EB?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/elonext-tech/ANALISTA-PRO.github.io/actions/workflows/verify.yml)
 <!-- elonext-badges:end -->
+
+<!-- elonext-navigation:start -->
+[Site oficial](https://elonext-tech.github.io/ANALISTA-PRO.github.io/) · [Android e transmissão](#android-e-transmissão) · [Verificação local](#verificação-local)
+<!-- elonext-navigation:end -->
 
 ### Plataforma de Gerenciamento e Análise de Campeonatos de Free Fire
 
